@@ -1,0 +1,27 @@
+{
+  "workflowName": "teste-ciclo-1",
+  "description": "Teste básico de estrutura do CICLO 1",
+  "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+  "config": {
+    "stopOnError": true,
+    "aggregateCount": 1
+  },
+  "steps": [
+    {
+      "stepId": 1,
+      "commandName": "solicitar",
+      "virtualIdRef": "atd_1",
+      "mode": "auto",
+      "dependsOn": [],
+      "description": "Criar novo atendimento"
+    },
+    {
+      "stepId": 2,
+      "commandName": "ajustar",
+      "virtualIdRef": "atd_1",
+      "dependsOn": [1],
+      "mode": "auto",
+      "description": "Ajustar atendimento"
+    }
+  ]
+}

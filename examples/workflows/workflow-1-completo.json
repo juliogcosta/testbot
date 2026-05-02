@@ -1,0 +1,41 @@
+{
+  "workflowName": "fluxo-completo-finalizar",
+  "description": "Fluxo completo: solicitar → ajustar → confirmar → finalizar (3 agregados)",
+  "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+  "config": {
+    "stopOnError": true,
+    "delayBetweenCommands": 1000,
+    "aggregateCount": 3,
+    "parallelExecution": false,
+    "collectMetrics": true
+  },
+  "steps": [
+    {
+      "stepId": 1,
+      "commandName": "solicitar",
+      "virtualIdRef": "atd_completo",
+      "mode": "auto"
+    },
+    {
+      "stepId": 2,
+      "commandName": "ajustar",
+      "virtualIdRef": "atd_completo",
+      "mode": "auto",
+      "dependsOn": [1]
+    },
+    {
+      "stepId": 3,
+      "commandName": "confirmar",
+      "virtualIdRef": "atd_completo",
+      "mode": "auto",
+      "dependsOn": [2]
+    },
+    {
+      "stepId": 4,
+      "commandName": "finalizar",
+      "virtualIdRef": "atd_completo",
+      "mode": "auto",
+      "dependsOn": [3]
+    }
+  ]
+}

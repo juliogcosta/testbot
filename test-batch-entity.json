@@ -1,0 +1,22 @@
+{
+  "scenarioName": "teste-entity-batch",
+  "count": 2,
+  "workflow": {
+    "workflowName": "entity-test-direct",
+    "tenantId": "38d3c643-4e7f-379b-88bd-8e450e40961c",
+    "config": {
+      "stopOnError": false,
+      "collectMetrics": true,
+      "executionMode": "direct"
+    },
+    "steps": [
+      {
+        "stepId": 1,
+        "stepType": "entity-create",
+        "entityName": "cliente",
+        "mode": "auto",
+        "description": "Criar cliente"
+      }
+    ]
+  }
+}

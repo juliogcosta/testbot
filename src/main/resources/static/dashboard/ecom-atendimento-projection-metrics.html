@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Métricas HTTP - ecom.atendimento.projection</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #7B1FA2 0%, #9C27B0 100%);
+            color: #ffffff;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .controls button, .controls select {
+            padding: 12px 24px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(5px);
+        }
+
+        .controls button:hover, .controls select:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card h3 {
+            font-size: 0.9em;
+            opacity: 0.8;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-card .value {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-card .label {
+            font-size: 0.85em;
+            opacity: 0.7;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 25px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .chart-container h2 {
+            margin-bottom: 20px;
+            font-size: 1.3em;
+            text-align: center;
+        }
+
+        .table-container {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 25px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            overflow-x: auto;
+        }
+
+        .table-container h2 {
+            margin-bottom: 20px;
+            font-size: 1.3em;
+            text-align: center;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        th {
+            background: rgba(255, 255, 255, 0.1);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.85em;
+            letter-spacing: 0.5px;
+        }
+
+        tr:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .status-success {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+
+        .status-error {
+            color: #F44336;
+            font-weight: bold;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2em;
+        }
+
+        .error {
+            background: rgba(244, 67, 54, 0.2);
+            color: #ffcccc;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Métricas HTTP - ecom.atendimento.projection</h1>
+            <p>Monitoramento em tempo real de consultas à projection</p>
+        </div>
+
+        <div class="controls">
+            <button onclick="refreshMetrics()">🔄 Atualizar</button>
+            <button onclick="exportMetrics()">💾 Exportar CSV</button>
+            <select id="refreshInterval" onchange="updateRefreshInterval()">
+                <option value="0" selected>Atualização Manual</option>
+                <option value="5000">A cada 5s</option>
+                <option value="10000">A cada 10s</option>
+                <option value="30000">A cada 30s</option>
+                <option value="60000">A cada 1min</option>
+            </select>
+        </div>
+
+        <div id="statsGrid" class="stats-grid">
+            <!-- Stats serão inseridos aqui via JavaScript -->
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h2>Status HTTP</h2>
+                <canvas id="statusChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h2>Sucesso vs Erro</h2>
+                <canvas id="successChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h2>Tipo de Query</h2>
+                <canvas id="queryTypeChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h2>Aggregates Consultados</h2>
+                <canvas id="aggregateChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h2>Latência ao Longo do Tempo (com EWMA)</h2>
+                <canvas id="latencyChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h2>Tamanho de Requisições e Respostas (com EWMA)</h2>
+                <canvas id="sizeChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h2>Tipos de Exceção</h2>
+                <canvas id="exceptionChart"></canvas>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <h2>Últimas 50 Requisições</h2>
+            <table id="metricsTable">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Status</th>
+                        <th>Método</th>
+                        <th>Duração (ms)</th>
+                        <th>Query Type</th>
+                        <th>Aggregate ID</th>
+                        <th>Result Count</th>
+                        <th>Has Filters</th>
+                        <th>Tenant ID</th>
+                        <th>Username</th>
+                        <th>Request Size</th>
+                        <th>Response Size</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Dados serão inseridos aqui via JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://localhost:8060/metrics/ecom-atendimento-projection/http';
+        let refreshIntervalId = null;
+        let charts = {};
+
+        // Cores do tema roxo/violeta
+        const THEME_COLORS = {
+            primary: '#9C27B0',
+            secondary: '#BA68C8',
+            success: '#4CAF50',
+            error: '#F44336',
+            warning: '#FFC107',
+            info: '#00BCD4'
+        };
+
+        async function refreshMetrics() {
+            try {
+                const response = await fetch(BASE_URL);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const metrics = await response.json();
+                console.log('Métricas carregadas:', metrics);
+
+                if (!Array.isArray(metrics) || metrics.length === 0) {
+                    showError('Nenhuma métrica disponível');
+                    return;
+                }
+
+                updateStats(metrics);
+                updateCharts(metrics);
+                updateTable(metrics);
+
+            } catch (error) {
+                console.error('Erro ao carregar métricas:', error);
+                showError('Erro ao carregar métricas: ' + error.message);
+            }
+        }
+
+        function updateStats(metrics) {
+            const totalRequests = metrics.length;
+            const successCount = metrics.filter(m => m.success).length;
+            const errorCount = totalRequests - successCount;
+            const successRate = totalRequests > 0 ? ((successCount / totalRequests) * 100).toFixed(1) : 0;
+
+            const avgDuration = metrics.reduce((sum, m) => sum + (m.durationMs || 0), 0) / totalRequests;
+            const maxDuration = Math.max(...metrics.map(m => m.durationMs || 0));
+            const avgRequestSize = metrics.reduce((sum, m) => sum + (m.requestSizeBytes || 0), 0) / totalRequests;
+            const avgResponseSize = metrics.reduce((sum, m) => sum + (m.responseSizeBytes || 0), 0) / totalRequests;
+
+            const statsHtml = `
+                <div class="stat-card">
+                    <h3>Total de Queries</h3>
+                    <div class="value">${totalRequests}</div>
+                    <div class="label">requisições</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Taxa de Sucesso</h3>
+                    <div class="value">${successRate}%</div>
+                    <div class="label">${successCount} sucessos / ${errorCount} erros</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Latência Média</h3>
+                    <div class="value">${Math.round(avgDuration)}</div>
+                    <div class="label">ms (máx: ${maxDuration}ms)</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Tamanho Médio</h3>
+                    <div class="value">${formatBytes(avgRequestSize)}</div>
+                    <div class="label">Req / ${formatBytes(avgResponseSize)} Resp</div>
+                </div>
+            `;
+
+            document.getElementById('statsGrid').innerHTML = statsHtml;
+        }
+
+        function updateCharts(metrics) {
+            // 1. Status HTTP Distribution
+            const statusCounts = {};
+            metrics.forEach(m => {
+                const status = m.httpStatus || 'Unknown';
+                statusCounts[status] = (statusCounts[status] || 0) + 1;
+            });
+
+            updateOrCreateChart('statusChart', 'bar', {
+                labels: Object.keys(statusCounts),
+                datasets: [{
+                    label: 'Requisições',
+                    data: Object.values(statusCounts),
+                    backgroundColor: THEME_COLORS.secondary,
+                    borderColor: THEME_COLORS.primary,
+                    borderWidth: 1
+                }]
+            });
+
+            // 2. Success vs Error
+            const successCount = metrics.filter(m => m.success).length;
+            const errorCount = metrics.length - successCount;
+
+            updateOrCreateChart('successChart', 'doughnut', {
+                labels: ['Sucesso', 'Erro'],
+                datasets: [{
+                    data: [successCount, errorCount],
+                    backgroundColor: [THEME_COLORS.success, THEME_COLORS.error],
+                    borderWidth: 2,
+                    borderColor: 'rgba(255, 255, 255, 0.3)'
+                }]
+            });
+
+            // 3. Query Type Distribution
+            const queryTypeCounts = {};
+            metrics.forEach(m => {
+                const type = m.queryType || 'Unknown';
+                queryTypeCounts[type] = (queryTypeCounts[type] || 0) + 1;
+            });
+
+            updateOrCreateChart('queryTypeChart', 'bar', {
+                labels: Object.keys(queryTypeCounts),
+                datasets: [{
+                    label: 'Queries',
+                    data: Object.values(queryTypeCounts),
+                    backgroundColor: THEME_COLORS.info,
+                    borderColor: THEME_COLORS.primary,
+                    borderWidth: 1
+                }]
+            });
+
+            // 4. Aggregate Distribution
+            const aggregateCounts = {};
+            metrics.forEach(m => {
+                const aggregateId = m.aggregateId || 'Unknown';
+                // Pegar primeiros 8 caracteres do UUID
+                const shortId = aggregateId.length > 8 ? aggregateId.substring(0, 8) : aggregateId;
+                aggregateCounts[shortId] = (aggregateCounts[shortId] || 0) + 1;
+            });
+
+            updateOrCreateChart('aggregateChart', 'pie', {
+                labels: Object.keys(aggregateCounts),
+                datasets: [{
+                    data: Object.values(aggregateCounts),
+                    backgroundColor: generateColors(Object.keys(aggregateCounts).length),
+                    borderWidth: 2,
+                    borderColor: 'rgba(255, 255, 255, 0.3)'
+                }]
+            });
+
+            // 5. Latency Timeline with EWMA
+            const sortedByTime = [...metrics].sort((a, b) =>
+                new Date(a.timestamp) - new Date(b.timestamp)
+            );
+
+            const latencies = sortedByTime.map(m => m.durationMs || 0);
+            const latencyLabels = sortedByTime.map(m =>
+                new Date(m.timestamp).toLocaleTimeString()
+            );
+
+            // Calculate EWMA
+            const alpha = 0.2;
+            const ewmaData = [];
+            let ewma = latencies[0];
+            for (let i = 0; i < latencies.length; i++) {
+                ewma = alpha * latencies[i] + (1 - alpha) * ewma;
+                ewmaData.push(ewma);
+            }
+
+            updateOrCreateChart('latencyChart', 'line', {
+                labels: latencyLabels,
+                datasets: [
+                    {
+                        label: 'Latência Real',
+                        data: latencies,
+                        borderColor: THEME_COLORS.secondary,
+                        backgroundColor: 'rgba(186, 104, 200, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        tension: 0.1
+                    },
+                    {
+                        label: 'EWMA (α=0.2)',
+                        data: ewmaData,
+                        borderColor: THEME_COLORS.warning,
+                        backgroundColor: 'transparent',
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        borderDash: [5, 5],
+                        tension: 0.4
+                    }
+                ]
+            });
+
+            // 6. Request/Response Size with EWMA
+            const requestSizes = sortedByTime.map(m => (m.requestSizeBytes || 0) / 1024);
+            const responseSizes = sortedByTime.map(m => (m.responseSizeBytes || 0) / 1024);
+
+            // Calculate EWMA for request sizes
+            const requestEwmaData = [];
+            let requestEwma = requestSizes[0];
+            for (let i = 0; i < requestSizes.length; i++) {
+                requestEwma = alpha * requestSizes[i] + (1 - alpha) * requestEwma;
+                requestEwmaData.push(requestEwma);
+            }
+
+            // Calculate EWMA for response sizes
+            const responseEwmaData = [];
+            let responseEwma = responseSizes[0];
+            for (let i = 0; i < responseSizes.length; i++) {
+                responseEwma = alpha * responseSizes[i] + (1 - alpha) * responseEwma;
+                responseEwmaData.push(responseEwma);
+            }
+
+            updateOrCreateChart('sizeChart', 'line', {
+                labels: latencyLabels,
+                datasets: [
+                    {
+                        label: 'Request Size (KB)',
+                        data: requestSizes,
+                        borderColor: THEME_COLORS.info,
+                        backgroundColor: 'rgba(0, 188, 212, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        tension: 0.1
+                    },
+                    {
+                        label: 'Request EWMA',
+                        data: requestEwmaData,
+                        borderColor: THEME_COLORS.info,
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        borderDash: [5, 5],
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Response Size (KB)',
+                        data: responseSizes,
+                        borderColor: THEME_COLORS.warning,
+                        backgroundColor: 'rgba(255, 193, 7, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        tension: 0.1
+                    },
+                    {
+                        label: 'Response EWMA',
+                        data: responseEwmaData,
+                        borderColor: THEME_COLORS.warning,
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        borderDash: [5, 5],
+                        tension: 0.4
+                    }
+                ]
+            });
+
+            // 7. Exception Types
+            const exceptionCounts = {};
+            metrics.filter(m => m.exceptionType).forEach(m => {
+                const type = m.exceptionType;
+                exceptionCounts[type] = (exceptionCounts[type] || 0) + 1;
+            });
+
+            const hasExceptions = Object.keys(exceptionCounts).length > 0;
+
+            updateOrCreateChart('exceptionChart', 'pie', {
+                labels: hasExceptions ? Object.keys(exceptionCounts) : ['Nenhuma exceção'],
+                datasets: [{
+                    data: hasExceptions ? Object.values(exceptionCounts) : [1],
+                    backgroundColor: hasExceptions ?
+                        generateColors(Object.keys(exceptionCounts).length) :
+                        [THEME_COLORS.success],
+                    borderWidth: 2,
+                    borderColor: 'rgba(255, 255, 255, 0.3)'
+                }]
+            });
+        }
+
+        function updateOrCreateChart(canvasId, type, data) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+
+            if (charts[canvasId]) {
+                charts[canvasId].data = data;
+                charts[canvasId].update();
+            } else {
+                charts[canvasId] = new Chart(ctx, {
+                    type: type,
+                    data: data,
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: true,
+                        plugins: {
+                            legend: {
+                                labels: {
+                                    color: 'white',
+                                    font: {
+                                        size: 12
+                                    }
+                                }
+                            }
+                        },
+                        scales: type === 'line' || type === 'bar' ? {
+                            x: {
+                                ticks: { color: 'rgba(255, 255, 255, 0.7)' },
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                            },
+                            y: {
+                                ticks: { color: 'rgba(255, 255, 255, 0.7)' },
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                            }
+                        } : {}
+                    }
+                });
+            }
+        }
+
+        function updateTable(metrics) {
+            const tbody = document.querySelector('#metricsTable tbody');
+            const last50 = metrics.slice(-50).reverse();
+
+            const rows = last50.map(m => `
+                <tr>
+                    <td>${new Date(m.timestamp).toLocaleString()}</td>
+                    <td class="${m.success ? 'status-success' : 'status-error'}">${m.httpStatus}</td>
+                    <td>${m.method}</td>
+                    <td>${m.durationMs}ms</td>
+                    <td>${m.queryType || '-'}</td>
+                    <td title="${m.aggregateId || '-'}">${m.aggregateId ? m.aggregateId.substring(0, 8) + '...' : '-'}</td>
+                    <td>${m.resultCount !== null && m.resultCount !== undefined ? m.resultCount : '-'}</td>
+                    <td>${m.hasFilters === true ? '✓' : m.hasFilters === false ? '✗' : '-'}</td>
+                    <td>${m.tenantId || '-'}</td>
+                    <td>${m.username || '-'}</td>
+                    <td>${formatBytes(m.requestSizeBytes)}</td>
+                    <td>${formatBytes(m.responseSizeBytes)}</td>
+                </tr>
+            `).join('');
+
+            tbody.innerHTML = rows;
+        }
+
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        function generateColors(count) {
+            const colors = [];
+            for (let i = 0; i < count; i++) {
+                const hue = (i * 360 / count + 280) % 360; // Offset para tons roxos
+                colors.push(`hsl(${hue}, 70%, 60%)`);
+            }
+            return colors;
+        }
+
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = message;
+            document.querySelector('.container').prepend(errorDiv);
+            setTimeout(() => errorDiv.remove(), 5000);
+        }
+
+        async function exportMetrics() {
+            try {
+                const response = await fetch(`${BASE_URL}/export`);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'ecom-atendimento-projection-http-metrics.csv';
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+            } catch (error) {
+                console.error('Erro ao exportar métricas:', error);
+                showError('Erro ao exportar métricas: ' + error.message);
+            }
+        }
+
+        function updateRefreshInterval() {
+            const interval = parseInt(document.getElementById('refreshInterval').value);
+
+            if (refreshIntervalId) {
+                clearInterval(refreshIntervalId);
+                refreshIntervalId = null;
+            }
+
+            if (interval > 0) {
+                refreshIntervalId = setInterval(refreshMetrics, interval);
+            }
+        }
+
+        // Inicializar
+        refreshMetrics();
+        updateRefreshInterval();
+    </script>
+</body>
+</html>

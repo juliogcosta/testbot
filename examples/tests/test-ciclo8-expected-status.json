@@ -1,0 +1,39 @@
+{
+  "workflowName": "teste-ciclo8-expected-status",
+  "description": "CICLO 8 - Teste do campo expectedStatus com WAITING_EVENT",
+  "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+  "tenantPid": "42f6145z-231y-4af3-9513-4ea11545fe6k",
+  "config": {
+    "executionMode": "maestro",
+    "stopOnError": true,
+    "delayBetweenCommands": 1000
+  },
+  "steps": [
+    {
+      "stepId": 1,
+      "commandName": "solicitar",
+      "virtualIdRef": "atd_test_expected",
+      "mode": "auto",
+      "expectedStatus": ["COMPLETED"],
+      "description": "Step 1: Criação - espera apenas COMPLETED"
+    },
+    {
+      "stepId": 2,
+      "commandName": "ajustar",
+      "virtualIdRef": "atd_test_expected",
+      "mode": "auto",
+      "dependsOn": [1],
+      "expectedStatus": ["COMPLETED", "WAITING_EVENT"],
+      "description": "Step 2: Transição - aceita COMPLETED ou WAITING_EVENT"
+    },
+    {
+      "stepId": 3,
+      "commandName": "confirmar",
+      "virtualIdRef": "atd_test_expected",
+      "mode": "auto",
+      "dependsOn": [2],
+      "expectedStatus": ["COMPLETED", "WAITING_EVENT"],
+      "description": "Step 3: Transição - aceita COMPLETED ou WAITING_EVENT"
+    }
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "timelineName": "timeline-4-fluxos-distintos",
+  "description": "Timeline com 4 fases executando 4 fluxos distintos de comandos (sequencial)",
+  "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+  "config": {
+    "phases": [
+      {
+        "phaseId": "fase1",
+        "phaseName": "Fase 1 - Fluxo Completo com Ajuste",
+        "description": "Executa fluxo: solicitar → ajustar → confirmar → finalizar (3 agregados)",
+        "startAfterMinutes": 0,
+        "durationMinutes": 1,
+        "scenarios": [
+          {
+            "scenarioId": "s1",
+            "scenarioName": "fluxo-completo-ajuste",
+            "description": "Fluxo completo com ajuste - 3 execuções",
+            "count": 3,
+            "workflow": {
+              "workflowName": "w1-fluxo-completo-ajuste",
+              "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+              "config": {
+                "stopOnError": true,
+                "delayBetweenCommands": 500,
+                "executionMode": "direct"
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "commandName": "solicitar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "description": "Criar atendimento"
+                },
+                {
+                  "stepId": 2,
+                  "commandName": "ajustar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [1],
+                  "description": "Ajustar atendimento"
+                },
+                {
+                  "stepId": 3,
+                  "commandName": "confirmar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [2],
+                  "description": "Confirmar atendimento"
+                },
+                {
+                  "stepId": 4,
+                  "commandName": "finalizar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [3],
+                  "description": "Finalizar atendimento"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "phaseId": "fase2",
+        "phaseName": "Fase 2 - Fluxo com Ocorrência",
+        "description": "Executa fluxo: solicitar → confirmar → ocorrencia → finalizar (3 agregados)",
+        "startAfterMinutes": 1,
+        "durationMinutes": 1,
+        "scenarios": [
+          {
+            "scenarioId": "s2",
+            "scenarioName": "fluxo-ocorrencia",
+            "description": "Fluxo com ocorrência - 3 execuções",
+            "count": 3,
+            "workflow": {
+              "workflowName": "w2-fluxo-ocorrencia",
+              "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+              "config": {
+                "stopOnError": true,
+                "delayBetweenCommands": 500,
+                "executionMode": "direct"
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "commandName": "solicitar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "description": "Criar atendimento"
+                },
+                {
+                  "stepId": 2,
+                  "commandName": "confirmar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [1],
+                  "description": "Confirmar atendimento"
+                },
+                {
+                  "stepId": 3,
+                  "commandName": "ocorrencia",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [2],
+                  "description": "Registrar ocorrência"
+                },
+                {
+                  "stepId": 4,
+                  "commandName": "finalizar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [3],
+                  "description": "Finalizar atendimento"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "phaseId": "fase3",
+        "phaseName": "Fase 3 - Fluxo de Cancelamento",
+        "description": "Executa fluxo: solicitar → ajustar → cancelar (1 agregado)",
+        "startAfterMinutes": 2,
+        "durationMinutes": 1,
+        "scenarios": [
+          {
+            "scenarioId": "s3",
+            "scenarioName": "fluxo-cancelamento",
+            "description": "Fluxo de cancelamento - 1 execução",
+            "count": 1,
+            "workflow": {
+              "workflowName": "w3-fluxo-cancelamento",
+              "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+              "config": {
+                "stopOnError": true,
+                "delayBetweenCommands": 500,
+                "executionMode": "direct"
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "commandName": "solicitar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "description": "Criar atendimento"
+                },
+                {
+                  "stepId": 2,
+                  "commandName": "ajustar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [1],
+                  "description": "Ajustar atendimento"
+                },
+                {
+                  "stepId": 3,
+                  "commandName": "cancelar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [2],
+                  "description": "Cancelar atendimento"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "phaseId": "fase4",
+        "phaseName": "Fase 4 - Fluxo Simplificado",
+        "description": "Executa fluxo: solicitar → confirmar → finalizar (2 agregados)",
+        "startAfterMinutes": 3,
+        "durationMinutes": 1,
+        "scenarios": [
+          {
+            "scenarioId": "s4",
+            "scenarioName": "fluxo-simplificado",
+            "description": "Fluxo simplificado - 2 execuções",
+            "count": 2,
+            "workflow": {
+              "workflowName": "w4-fluxo-simplificado",
+              "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+              "config": {
+                "stopOnError": true,
+                "delayBetweenCommands": 500,
+                "executionMode": "direct"
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "commandName": "solicitar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "description": "Criar atendimento"
+                },
+                {
+                  "stepId": 2,
+                  "commandName": "confirmar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [1],
+                  "description": "Confirmar atendimento"
+                },
+                {
+                  "stepId": 3,
+                  "commandName": "finalizar",
+                  "virtualIdRef": "atd_base",
+                  "mode": "auto",
+                  "dependsOn": [2],
+                  "description": "Finalizar atendimento"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "workflowName": "exemplo-entity-create-persistence-crs",
+  "description": "Exemplo de workflow com steps de criação de entidades via persistence-crs (EntityController)",
+  "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+  "config": {
+    "stopOnError": true,
+    "delayBetweenCommands": 500,
+    "aggregateCount": 1,
+    "parallelExecution": false,
+    "collectMetrics": true
+  },
+  "steps": [
+    {
+      "stepId": 1,
+      "stepType": "entity-create",
+      "entityName": "cliente",
+      "mode": "auto",
+      "description": "Criar cliente automaticamente via EntityController"
+    },
+    {
+      "stepId": 2,
+      "stepType": "entity-create",
+      "entityName": "prestador",
+      "mode": "auto",
+      "description": "Criar prestador automaticamente via EntityController"
+    },
+    {
+      "stepId": 3,
+      "stepType": "entity-create",
+      "entityName": "servico",
+      "mode": "auto",
+      "dependsOn": [2],
+      "description": "Criar serviço automaticamente após prestador"
+    },
+    {
+      "stepId": 4,
+      "stepType": "cqrs-command",
+      "commandName": "solicitar",
+      "virtualIdRef": "atd_1",
+      "mode": "auto",
+      "dependsOn": [1, 3],
+      "description": "Criar atendimento CQRS após entidades"
+    }
+  ]
+}

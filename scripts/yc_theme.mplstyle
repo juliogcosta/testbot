@@ -1,0 +1,181 @@
+# YCodify Theme - Matplotlib Style Sheet
+# Publication-quality theme for scientific visualizations
+# Created: 2026-03-27
+
+# ==============================================================================
+# FIGURE
+# ==============================================================================
+figure.figsize: 10, 6
+figure.dpi: 150
+figure.facecolor: white
+figure.edgecolor: white
+figure.autolayout: False
+figure.frameon: True
+
+# ==============================================================================
+# AXES
+# ==============================================================================
+axes.facecolor: white
+axes.edgecolor: 34495E
+axes.linewidth: 1.0
+axes.grid: True
+axes.grid.axis: y
+axes.titlesize: 14
+axes.titleweight: bold
+axes.titlecolor: 2C3E50
+axes.labelsize: 11
+axes.labelweight: normal
+axes.labelcolor: 34495E
+axes.axisbelow: True
+axes.spines.left: True
+axes.spines.bottom: True
+axes.spines.top: False
+axes.spines.right: False
+axes.prop_cycle: cycler('color', ['006BA4', 'FF800E', 'ABABAB', '595959', '5F9ED1', 'C85200', '898989', 'A2C8EC', 'FFBC79', 'CFCFCF'])
+
+# ==============================================================================
+# GRID
+# ==============================================================================
+grid.color: E0E0E0
+grid.linestyle: -
+grid.linewidth: 0.5
+grid.alpha: 0.3
+
+# ==============================================================================
+# TICKS
+# ==============================================================================
+xtick.labelsize: 9
+xtick.color: 34495E
+xtick.direction: out
+xtick.major.size: 4
+xtick.major.width: 1.0
+xtick.minor.visible: False
+
+ytick.labelsize: 9
+ytick.color: 34495E
+ytick.direction: out
+ytick.major.size: 4
+ytick.major.width: 1.0
+ytick.minor.visible: False
+
+# ==============================================================================
+# LEGEND
+# ==============================================================================
+legend.fontsize: 10
+legend.frameon: True
+legend.framealpha: 0.9
+legend.facecolor: white
+legend.edgecolor: E0E0E0
+legend.fancybox: False
+legend.shadow: False
+legend.loc: best
+
+# ==============================================================================
+# LINES
+# ==============================================================================
+lines.linewidth: 2.0
+lines.markersize: 6
+lines.markeredgewidth: 0.5
+lines.markeredgecolor: black
+lines.antialiased: True
+
+# ==============================================================================
+# PATCHES (bars, fills, etc.)
+# ==============================================================================
+patch.linewidth: 0.8
+patch.facecolor: 2E86AB
+patch.edgecolor: black
+patch.antialiased: True
+
+# ==============================================================================
+# FONTS
+# ==============================================================================
+font.family: sans-serif
+font.sans-serif: DejaVu Sans, Arial, Helvetica, Liberation Sans, sans-serif
+font.size: 10
+
+# ==============================================================================
+# SAVEFIG
+# ==============================================================================
+savefig.dpi: 300
+savefig.format: png
+savefig.bbox: tight
+savefig.pad_inches: 0.1
+savefig.facecolor: white
+savefig.edgecolor: none
+savefig.transparent: False
+
+# ==============================================================================
+# TEXT
+# ==============================================================================
+text.color: 2C3E50
+text.antialiased: True
+
+# ==============================================================================
+# ERRORBAR
+# ==============================================================================
+errorbar.capsize: 3
+
+# ==============================================================================
+# HISTOGRAM
+# ==============================================================================
+hist.bins: 30
+
+# ==============================================================================
+# SCATTER
+# ==============================================================================
+scatter.marker: o
+scatter.edgecolors: black
+
+# ==============================================================================
+# IMAGE
+# ==============================================================================
+image.cmap: viridis
+image.interpolation: nearest
+image.origin: upper
+
+# ==============================================================================
+# BOXPLOT
+# ==============================================================================
+boxplot.notch: False
+boxplot.vertical: True
+boxplot.whiskers: 1.5
+boxplot.bootstrap: None
+boxplot.patchartist: True
+boxplot.showmeans: False
+boxplot.showcaps: True
+boxplot.showbox: True
+boxplot.showfliers: True
+boxplot.meanline: False
+
+boxplot.flierprops.color: black
+boxplot.flierprops.marker: o
+boxplot.flierprops.markerfacecolor: none
+boxplot.flierprops.markeredgecolor: black
+boxplot.flierprops.markersize: 6
+boxplot.flierprops.linestyle: none
+boxplot.flierprops.linewidth: 1.0
+
+boxplot.boxprops.color: black
+boxplot.boxprops.linewidth: 1.0
+boxplot.boxprops.linestyle: -
+
+boxplot.whiskerprops.color: black
+boxplot.whiskerprops.linewidth: 1.0
+boxplot.whiskerprops.linestyle: -
+
+boxplot.capprops.color: black
+boxplot.capprops.linewidth: 1.0
+boxplot.capprops.linestyle: -
+
+boxplot.medianprops.color: C1
+boxplot.medianprops.linewidth: 1.5
+boxplot.medianprops.linestyle: -
+
+boxplot.meanprops.color: C2
+boxplot.meanprops.marker: ^
+boxplot.meanprops.markerfacecolor: C2
+boxplot.meanprops.markeredgecolor: C2
+boxplot.meanprops.markersize: 6
+boxplot.meanprops.linestyle: --
+boxplot.meanprops.linewidth: 1.0

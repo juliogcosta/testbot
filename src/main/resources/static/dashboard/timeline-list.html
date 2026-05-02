@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timeline List - Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .header h1 { margin: 0 0 10px 0; color: #333; }
+        .header p { margin: 5px 0; color: #666; }
+        table { width: 100%; background: white; border-collapse: collapse; box-shadow: 0 2px 4px rgba(0,0,0,0.1); border-radius: 8px; overflow: hidden; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #f5f5f5; font-weight: bold; color: #333; }
+        tr:hover { background: #f9f9f9; }
+        .status-badge { display: inline-block; padding: 5px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .status-RUNNING { background: #4CAF50; color: white; }
+        .status-PENDING { background: #FFC107; color: black; }
+        .status-COMPLETED { background: #2196F3; color: white; }
+        .status-FAILED { background: #F44336; color: white; }
+        .status-CANCELLED { background: #9E9E9E; color: white; }
+        a { color: #2196F3; text-decoration: none; font-weight: bold; }
+        a:hover { text-decoration: underline; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+        .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
+        .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .summary-card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); text-align: center; }
+        .summary-value { font-size: 28px; font-weight: bold; color: #333; }
+        .summary-label { font-size: 12px; color: #666; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Timeline Executions - Dashboard</h1>
+            <p>Visualize todas as timelines de batches executadas no sistema</p>
+        </div>
+
+        <div class="summary" id="summary-container">
+            <div class="summary-card">
+                <div id="total-timelines" class="summary-value">0</div>
+                <div class="summary-label">Total Timelines</div>
+            </div>
+            <div class="summary-card">
+                <div id="running-timelines" class="summary-value">0</div>
+                <div class="summary-label">Em Execução</div>
+            </div>
+            <div class="summary-card">
+                <div id="completed-timelines" class="summary-value">0</div>
+                <div class="summary-label">Completadas</div>
+            </div>
+            <div class="summary-card">
+                <div id="total-workflows" class="summary-value">0</div>
+                <div class="summary-label">Total Workflows</div>
+            </div>
+        </div>
+
+        <table id="timelines-table">
+            <thead>
+                <tr>
+                    <th>Timeline</th>
+                    <th>Status</th>
+                    <th>Fases</th>
+                    <th>Workflows</th>
+                    <th>Taxa Sucesso</th>
+                    <th>Progresso</th>
+                    <th>Início</th>
+                    <th>Duração</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="timelines-body">
+                <tr><td colspan="9" class="empty-state">Carregando...</td></tr>
+            </tbody>
+        </table>
+
+        <div class="footer">
+            <p>Auto-refresh a cada 5 segundos | CICLO 11 - Timeline Batch Executor</p>
+        </div>
+    </div>
+
+    <script>
+        // Auto-refresh a cada 5 segundos
+        setInterval(fetchTimelines, 5000);
+        fetchTimelines();
+
+        // Fetch todas as timelines
+        function fetchTimelines() {
+            fetch('/workflows/batch/timeline')
+                .then(response => response.json())
+                .then(data => {
+                    renderTable(data);
+                    updateSummary(data);
+                })
+                .catch(error => {
+                    console.error('Erro ao buscar timelines:', error);
+                    const tbody = document.getElementById('timelines-body');
+                    tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Erro ao carregar timelines</td></tr>';
+                });
+        }
+
+        // Renderizar tabela
+        function renderTable(timelines) {
+            const tbody = document.getElementById('timelines-body');
+            tbody.innerHTML = '';
+
+            if (timelines.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Nenhuma timeline encontrada</td></tr>';
+                return;
+            }
+
+            // Ordenar por startTime (mais recentes primeiro)
+            timelines.sort((a, b) => {
+                if (!a.startTime) return 1;
+                if (!b.startTime) return -1;
+                return new Date(b.startTime) - new Date(a.startTime);
+            });
+
+            timelines.forEach(timeline => {
+                const row = document.createElement('tr');
+
+                // Calcular progresso de workflows
+                const workflowProgress = timeline.totalWorkflows > 0
+                    ? ((timeline.completedWorkflows + timeline.failedWorkflows) / timeline.totalWorkflows * 100).toFixed(1)
+                    : 0;
+
+                row.innerHTML = `
+                    <td><strong>${timeline.timelineName || 'Sem nome'}</strong></td>
+                    <td><span class="status-badge status-${timeline.status}">${timeline.status}</span></td>
+                    <td>${timeline.totalPhases || 0}</td>
+                    <td>${timeline.completedWorkflows || 0}/${timeline.totalWorkflows || 0}</td>
+                    <td>${(timeline.successRate || 0).toFixed(1)}%</td>
+                    <td>${(timeline.progress || 0).toFixed(1)}%</td>
+                    <td>${timeline.startTime ? new Date(timeline.startTime).toLocaleString() : '-'}</td>
+                    <td>${timeline.durationMs ? formatDuration(timeline.durationMs) : '-'}</td>
+                    <td><a href="timeline.html?timelineId=${timeline.timelineId}">Ver Dashboard</a></td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Atualizar summary cards
+        function updateSummary(timelines) {
+            const total = timelines.length;
+            const running = timelines.filter(t => t.status === 'RUNNING').length;
+            const completed = timelines.filter(t => t.status === 'COMPLETED').length;
+            const totalWorkflows = timelines.reduce((sum, t) => sum + (t.totalWorkflows || 0), 0);
+
+            document.getElementById('total-timelines').textContent = total;
+            document.getElementById('running-timelines').textContent = running;
+            document.getElementById('completed-timelines').textContent = completed;
+            document.getElementById('total-workflows').textContent = totalWorkflows;
+        }
+
+        // Formatar duração (ms → min:seg ou horas se > 60min)
+        function formatDuration(ms) {
+            const seconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(seconds / 60);
+            const hours = Math.floor(minutes / 60);
+
+            if (hours > 0) {
+                const remainingMin = minutes % 60;
+                return `${hours}h ${remainingMin}min`;
+            } else {
+                const secs = seconds % 60;
+                return `${minutes}min ${secs}s`;
+            }
+        }
+    </script>
+</body>
+</html>

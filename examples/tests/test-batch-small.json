@@ -1,0 +1,31 @@
+{
+  "batchName": "teste-batch-1min-small",
+  "config": {
+    "durationMinutes": 1,
+    "scenarios": [
+      {
+        "scenarioName": "apenas-solicitar",
+        "count": 3,
+        "workflow": {
+          "workflowName": "apenas-solicitar",
+          "description": "Apenas solicitar atendimento",
+          "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+          "config": {
+            "stopOnError": true
+          },
+          "steps": [
+            {
+              "stepId": 1,
+              "commandName": "solicitar",
+              "virtualIdRef": "atd_small",
+              "mode": "auto"
+            }
+          ]
+        }
+      }
+    ],
+    "randomizeOrder": false,
+    "waitForCompletion": false,
+    "distributionStrategy": "uniform"
+  }
+}

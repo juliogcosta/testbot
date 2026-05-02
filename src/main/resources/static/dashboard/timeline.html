@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timeline Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .header h1 { margin: 0 0 10px 0; color: #333; }
+        .status-badge { display: inline-block; padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-left: 10px; }
+        .status-RUNNING { background: #4CAF50; color: white; }
+        .status-PENDING { background: #FFC107; color: black; }
+        .status-COMPLETED { background: #2196F3; color: white; }
+        .status-FAILED { background: #F44336; color: white; }
+        .status-CANCELLED { background: #9E9E9E; color: white; }
+        .executor-badge { display: inline-block; padding: 4px 8px; border-radius: 3px; font-size: 11px; font-weight: bold; margin-left: 5px; }
+        .executor-maestro { background: #9C27B0; color: white; }
+        .executor-direct { background: #607D8B; color: white; }
+        .progress-bar { width: 100%; height: 30px; background: #e0e0e0; border-radius: 4px; overflow: hidden; margin: 10px 0; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #4CAF50, #8BC34A); transition: width 0.3s; }
+        .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 15px; }
+        .metric-card { background: #f9f9f9; padding: 15px; border-radius: 4px; text-align: center; }
+        .metric-value { font-size: 24px; font-weight: bold; color: #333; }
+        .metric-label { font-size: 12px; color: #666; margin-top: 5px; }
+        .phases { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .phase-item { padding: 15px; margin-bottom: 10px; border-left: 4px solid #ddd; background: #fafafa; border-radius: 4px; }
+        .phase-item.active { border-left-color: #4CAF50; background: #f1f8f4; }
+        .phase-item.completed { border-left-color: #2196F3; }
+        .phase-item.failed { border-left-color: #F44336; }
+        .phase-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .phase-name { font-size: 16px; font-weight: bold; }
+        .phase-progress { font-size: 14px; color: #666; }
+        .phase-meta { font-size: 12px; color: #888; margin-top: 5px; }
+        .actions { margin-top: 20px; }
+        .btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; margin-right: 10px; }
+        .btn-danger { background: #F44336; color: white; }
+        .btn-primary { background: #2196F3; color: white; }
+        .btn-secondary { background: #9E9E9E; color: white; }
+        .btn:hover { opacity: 0.9; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
+
+        /* HTTP Requests Log styles */
+        .http-request-item {
+            padding: 8px;
+            margin-bottom: 5px;
+            border-left: 3px solid #ddd;
+            background: white;
+            border-radius: 3px;
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .http-request-item.phase-0 { border-left-color: #4CAF50; background: #f1f8f4; }
+        .http-request-item.phase-1 { border-left-color: #2196F3; background: #e3f2fd; }
+        .http-request-item.phase-2 { border-left-color: #FF9800; background: #fff3e0; }
+        .http-request-item.phase-3 { border-left-color: #9C27B0; background: #f3e5f5; }
+        .http-request-item.phase-4 { border-left-color: #F44336; background: #ffebee; }
+        .phase-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-right: 5px;
+            background: #607D8B;
+            color: white;
+        }
+        .command-sequence {
+            font-size: 11px;
+            color: #666;
+            margin-top: 5px;
+            font-family: 'Courier New', monospace;
+            background: #f0f0f0;
+            padding: 5px 8px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+        .http-request-time { color: #666; font-weight: bold; min-width: 80px; }
+        .http-request-service {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-left: 5px;
+        }
+        .service-PERSISTENCE_CRS { background: #9C27B0; color: white; }
+        .service-PERSISTENCE_Q { background: #2196F3; color: white; }
+        .service-MAESTRO { background: #FF9800; color: white; }
+        .service-AUTH { background: #795548; color: white; }
+        .http-method {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-left: 5px;
+            background: #607D8B;
+            color: white;
+        }
+        .http-status {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-left: 5px;
+        }
+        .http-status-2xx { background: #4CAF50; color: white; }
+        .http-status-3xx { background: #FFC107; color: black; }
+        .http-status-4xx { background: #FF9800; color: white; }
+        .http-status-5xx { background: #F44336; color: white; }
+        .http-duration { color: #666; font-size: 11px; margin-left: 5px; }
+        .http-url { color: #333; flex: 1; margin: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 2% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 1200px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+        .modal-header h2 {
+            margin: 0;
+            color: #333;
+        }
+        .close {
+            color: #aaa;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+        .close:hover,
+        .close:focus {
+            color: #000;
+        }
+        .json-viewer {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .btn-icon {
+            padding: 5px 10px;
+            font-size: 12px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .btn-icon:hover {
+            opacity: 0.9;
+        }
+        .phase-spec-btn {
+            padding: 5px 10px;
+            font-size: 11px;
+            background: #607D8B;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .phase-spec-btn:hover {
+            opacity: 0.9;
+        }
+        .title-button {
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+        .title-button:hover {
+            color: #2196F3;
+        }
+
+        /* Toast notification styles */
+        .toast {
+            display: none;
+            min-width: 350px;
+            max-width: 500px;
+            background-color: #F44336;
+            color: white;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 2000;
+            right: 30px;
+            bottom: 30px;
+            font-size: 13px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .toast.show {
+            display: block;
+            animation: fadein 0.3s;
+        }
+        .toast-content {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .toast-message {
+            flex: 1;
+            word-wrap: break-word;
+            line-height: 1.4;
+        }
+        .toast-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 0;
+            margin: 0;
+            line-height: 1;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+        .toast-close:hover {
+            opacity: 1;
+        }
+        @keyframes fadein {
+            from {right: 0; bottom: 0; opacity: 0;}
+            to {right: 30px; bottom: 30px; opacity: 1;}
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 id="timeline-name" class="title-button" onclick="openTimelineSpecModal()" title="Clique para ver especificação completa">
+                Timeline Dashboard
+            </h1>
+            <span id="status-badge" class="status-badge">LOADING</span>
+            <div class="progress-bar">
+                <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div id="progress-text" style="text-align: center; margin-top: 5px; color: #666;">0%</div>
+
+            <div class="metrics">
+                <div class="metric-card">
+                    <div id="total-workflows" class="metric-value">0</div>
+                    <div class="metric-label">Total Workflows</div>
+                </div>
+                <div class="metric-card">
+                    <div id="completed-workflows" class="metric-value">0</div>
+                    <div class="metric-label">Completados</div>
+                </div>
+                <div class="metric-card">
+                    <div id="failed-workflows" class="metric-value">0</div>
+                    <div class="metric-label">Falhados</div>
+                </div>
+                <div class="metric-card">
+                    <div id="success-rate" class="metric-value">0%</div>
+                    <div class="metric-label">Taxa de Sucesso</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="phases">
+            <h2>Fases da Timeline</h2>
+            <div id="phases-container"></div>
+        </div>
+
+        <div class="phases">
+            <h2>HTTP Requests Log</h2>
+            <p style="font-size: 12px; color: #666; margin-bottom: 10px;">
+                Visualização das requisições HTTP executadas durante a timeline (exp-robot → persistence-crs, persistence-q, maestro)
+            </p>
+            <div style="margin-bottom: 10px; display: flex; align-items: center; gap: 10px;">
+                <button id="show-all-requests-btn" class="btn btn-secondary" onclick="showAllRequests()">Mostrar Todas</button>
+                <button id="show-phase-requests-btn" class="btn btn-secondary" onclick="showPhaseRequests(0)" disabled>Mostrar Fase Atual</button>
+                <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
+                    <label for="refresh-interval" style="font-size: 12px; color: #666;">Intervalo de Atualização:</label>
+                    <select id="refresh-interval" class="btn btn-secondary" style="padding: 8px 12px; width: auto;" onchange="changeRefreshInterval()">
+                        <option value="500">0.5s</option>
+                        <option value="1000" selected>1s</option>
+                        <option value="2000">2s</option>
+                        <option value="3000">3s</option>
+                        <option value="5000">5s</option>
+                        <option value="10000">10s</option>
+                    </select>
+                </div>
+            </div>
+            <div id="http-requests-container" style="max-height: 800px; overflow-y: auto; background: #fafafa; padding: 10px; border-radius: 4px;">
+                <p style="color: #888;">Carregando requisições...</p>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button id="cancel-btn" class="btn btn-danger">Cancelar Timeline</button>
+            <button id="export-btn" class="btn btn-primary">Exportar Métricas CSV</button>
+            <button id="cluster-monitoring-btn" class="btn btn-primary" onclick="openClusterMonitoring()">🔍 Monitoramento de Cluster</button>
+            <button id="maestro-metrics-btn" class="btn btn-primary" onclick="openMaestroMetrics()">🔷 Métricas Maestro</button>
+            <button id="persistence-crs-metrics-btn" class="btn btn-primary" onclick="openPersistenceCrsMetrics()">🗄️ Métricas Persistence-CRS</button>
+            <button id="persistence-q-metrics-btn" class="btn btn-primary" onclick="openPersistenceQMetrics()">📘 Métricas Persistence-Q</button>
+            <button id="back-btn" class="btn btn-secondary" onclick="window.location.href='timeline-list.html'">Voltar para Lista</button>
+        </div>
+
+        <div class="footer">
+            <p>Auto-refresh a cada 1 segundo | CICLO 11 - Timeline Batch Executor</p>
+        </div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast"></div>
+
+    <!-- Modal: Timeline Complete Specification -->
+    <div id="timelineSpecModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📋 Especificação Completa da Timeline</h2>
+                <span class="close" onclick="closeTimelineSpecModal()">&times;</span>
+            </div>
+            <div id="timelineSpecContent" class="json-viewer">
+                Carregando especificação...
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Phase Specification -->
+    <div id="phaseSpecModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="phaseSpecTitle">📋 Especificação da Fase</h2>
+                <span class="close" onclick="closePhaseSpecModal()">&times;</span>
+            </div>
+            <div id="phaseSpecContent" class="json-viewer">
+                Carregando especificação...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Obter timelineId da URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const timelineId = urlParams.get('timelineId');
+
+        if (!timelineId) {
+            alert('timelineId não fornecido na URL');
+            window.location.href = 'timeline-list.html';
+        }
+
+        // Rastreamento de erros já notificados (evitar spam de toasts)
+        let lastNotifiedErrorTimestamp = null;
+
+        // Configuração de auto-refresh
+        let refreshIntervalMs = 1000; // Default: 1 segundo
+        let refreshIntervalId = null;
+
+        // Função para mostrar toast (permanente até fechar manualmente)
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.innerHTML = `
+                <div class="toast-content">
+                    <div class="toast-message">${message}</div>
+                    <button class="toast-close" onclick="closeToast()">&times;</button>
+                </div>
+            `;
+            toast.className = 'toast show';
+        }
+
+        // Função para fechar toast
+        function closeToast() {
+            const toast = document.getElementById('toast');
+            toast.className = 'toast';
+        }
+
+        // Função para alterar intervalo de atualização
+        function changeRefreshInterval() {
+            const select = document.getElementById('refresh-interval');
+            refreshIntervalMs = parseInt(select.value);
+
+            // Limpar intervalo anterior
+            if (refreshIntervalId) {
+                clearInterval(refreshIntervalId);
+            }
+
+            // Criar novo intervalo
+            refreshIntervalId = setInterval(fetchTimelineStatus, refreshIntervalMs);
+
+            // Atualizar footer para refletir intervalo atual
+            updateFooterText();
+        }
+
+        // Atualizar texto do footer com intervalo atual
+        function updateFooterText() {
+            const seconds = refreshIntervalMs / 1000;
+            const footerText = seconds < 1
+                ? `Auto-refresh a cada ${refreshIntervalMs}ms | CICLO 11 - Timeline Batch Executor`
+                : `Auto-refresh a cada ${seconds}s | CICLO 11 - Timeline Batch Executor`;
+            document.querySelector('.footer p').textContent = footerText;
+        }
+
+        // Iniciar auto-refresh
+        refreshIntervalId = setInterval(fetchTimelineStatus, refreshIntervalMs);
+        fetchTimelineStatus();
+        updateFooterText();
+
+        // Fetch status da timeline
+        function fetchTimelineStatus() {
+            fetch(`/workflows/batch/timeline/${timelineId}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Timeline não encontrada');
+                    }
+                    return response.json();
+                })
+                .then(data => updateDashboard(data))
+                .catch(error => {
+                    console.error('Erro ao buscar timeline:', error);
+                    document.getElementById('timeline-name').textContent = 'Erro ao carregar timeline';
+                    document.getElementById('status-badge').textContent = 'ERROR';
+                    document.getElementById('status-badge').className = 'status-badge status-FAILED';
+                });
+        }
+
+        // Atualizar dashboard com dados da timeline
+        function updateDashboard(timeline) {
+            // Header
+            const titleElement = document.getElementById('timeline-name');
+            titleElement.textContent = `${timeline.timelineName || 'Timeline'} 📋`;
+            titleElement.title = 'Clique para ver especificação completa da timeline';
+
+            const statusBadge = document.getElementById('status-badge');
+            statusBadge.textContent = timeline.status;
+            statusBadge.className = `status-badge status-${timeline.status}`;
+
+            // Progresso geral
+            const progress = timeline.progress || 0;
+            document.getElementById('progress-fill').style.width = `${progress}%`;
+            document.getElementById('progress-text').textContent = `${progress.toFixed(1)}%`;
+
+            // Métricas
+            document.getElementById('total-workflows').textContent = timeline.totalWorkflows || 0;
+            document.getElementById('completed-workflows').textContent = timeline.completedWorkflows || 0;
+            document.getElementById('failed-workflows').textContent = timeline.failedWorkflows || 0;
+            document.getElementById('success-rate').textContent = `${(timeline.successRate || 0).toFixed(1)}%`;
+
+            // Fases
+            const phasesContainer = document.getElementById('phases-container');
+            phasesContainer.innerHTML = '';
+
+            if (timeline.phases && timeline.phases.length > 0) {
+                timeline.phases.forEach((phase, index) => {
+                    const phaseDiv = document.createElement('div');
+                    phaseDiv.className = 'phase-item';
+
+                    if (phase.status === 'RUNNING') phaseDiv.classList.add('active');
+                    if (phase.status === 'COMPLETED') phaseDiv.classList.add('completed');
+                    if (phase.status === 'FAILED') phaseDiv.classList.add('failed');
+
+                    const statusIcon = getStatusIcon(phase.status);
+                    const phaseProgress = phase.progress || 0;
+
+                    // Badge de executor type (maestro ou direct)
+                    const executorBadge = phase.executorType === 'maestro'
+                        ? '<span class="executor-badge executor-maestro">🔷 MAESTRO</span>'
+                        : '<span class="executor-badge executor-direct">⚡ DIRECT</span>';
+
+                    // Extrair sequência de comandos dos scenarios
+                    let commandSequence = '';
+                    if (phase.scenarios && phase.scenarios.length > 0) {
+                        const firstScenario = phase.scenarios[0];
+                        if (firstScenario.workflow && firstScenario.workflow.steps) {
+                            const commands = firstScenario.workflow.steps
+                                .sort((a, b) => a.stepId - b.stepId)
+                                .map(step => {
+                                    // Para entity-create, usar entityName; senão usar commandName
+                                    if (step.stepType === 'entity-create') {
+                                        return step.entityName || '(entity-create)';
+                                    }
+                                    return step.commandName || '(unknown)';
+                                });
+                            commandSequence = `<div class="command-sequence">📋 ${commands.join(' → ')}</div>`;
+                        }
+                    }
+
+                    phaseDiv.innerHTML = `
+                        <div class="phase-header">
+                            <span class="phase-name">${statusIcon} Fase ${index + 1}: ${phase.phaseName}</span>
+                            <div>
+                                <span class="status-badge status-${phase.status}">${phase.status}</span>
+                                ${executorBadge}
+                                <button class="phase-spec-btn" onclick="openPhaseSpecModal(${index})">📋 Ver Spec</button>
+                            </div>
+                        </div>
+                        ${commandSequence}
+                        <div class="phase-progress">
+                            Workflows: ${phase.completedWorkflows || 0}/${phase.totalWorkflows || 0} (${phaseProgress.toFixed(1)}%)
+                        </div>
+                        ${phase.durationMs ? `<div class="phase-meta">Duração: ${formatDuration(phase.durationMs)}</div>` : ''}
+                        ${phase.actualStartTime ? `<div class="phase-meta">Início: ${new Date(phase.actualStartTime).toLocaleTimeString()}</div>` : ''}
+                        ${phase.batchId ? `<div class="phase-meta">Batch ID: ${phase.batchId}</div>` : ''}
+                    `;
+
+                    phasesContainer.appendChild(phaseDiv);
+                });
+            } else {
+                phasesContainer.innerHTML = '<p style="color: #888;">Nenhuma fase encontrada.</p>';
+            }
+
+            // Habilitar/desabilitar botão de cancelar
+            const cancelBtn = document.getElementById('cancel-btn');
+            if (timeline.status === 'RUNNING') {
+                cancelBtn.disabled = false;
+            } else {
+                cancelBtn.disabled = true;
+            }
+        }
+
+        // Ícones de status
+        function getStatusIcon(status) {
+            const icons = {
+                'PENDING': '⏳',
+                'SCHEDULED': '📅',
+                'RUNNING': '🔵',
+                'COMPLETED': '✅',
+                'FAILED': '❌',
+                'CANCELLED': '🚫'
+            };
+            return icons[status] || '❓';
+        }
+
+        // Formatar duração (ms → min:seg)
+        function formatDuration(ms) {
+            const seconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${minutes}min ${secs}s`;
+        }
+
+        // Cancelar timeline
+        document.getElementById('cancel-btn').addEventListener('click', () => {
+            if (confirm('Deseja realmente cancelar esta timeline? Fases em execução continuarão, mas próximas fases não iniciarão.')) {
+                fetch(`/workflows/batch/timeline/${timelineId}`, { method: 'DELETE' })
+                    .then(response => response.json())
+                    .then(data => {
+                        alert('Timeline cancelada!');
+                        fetchTimelineStatus();
+                    })
+                    .catch(error => alert('Erro ao cancelar timeline: ' + error));
+            }
+        });
+
+        // Exportar CSV (métricas HTTP - CICLO 10)
+        document.getElementById('export-btn').addEventListener('click', () => {
+            window.open('/metrics/export/http-requests', '_blank');
+        });
+
+        // ========== HTTP Requests Log ==========
+
+        let currentPhaseIndex = null;
+
+        // Fetch HTTP requests (all or by phase)
+        function fetchHttpRequests(phaseIndex = null) {
+            const url = phaseIndex !== null
+                ? `/workflows/batch/timeline/${timelineId}/http-requests?phaseIndex=${phaseIndex}`
+                : `/workflows/batch/timeline/${timelineId}/http-requests`;
+
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    renderHttpRequests(data);
+                })
+                .catch(error => {
+                    console.error('Erro ao buscar HTTP requests:', error);
+                    const container = document.getElementById('http-requests-container');
+                    container.innerHTML = '<p style="color: #F44336;">Erro ao carregar requisições HTTP</p>';
+                });
+        }
+
+        // Render HTTP requests
+        function renderHttpRequests(requests) {
+            const container = document.getElementById('http-requests-container');
+            container.innerHTML = '';
+
+            if (!requests || requests.length === 0) {
+                container.innerHTML = '<p style="color: #888;">Nenhuma requisição HTTP encontrada neste período</p>';
+                return;
+            }
+
+            // Detectar erros HTTP (status != 2xx e != 404)
+            const errors = requests.filter(req => {
+                const status = req.httpStatusCode || 0;
+                return status !== 404 && (status < 200 || status >= 300);
+            });
+
+            // Se houver novos erros, notificar via toast
+            if (errors.length > 0) {
+                const latestError = errors[errors.length - 1];
+                const errorTimestamp = latestError.requestTime;
+
+                // Notificar apenas se for um erro novo (evitar spam)
+                if (lastNotifiedErrorTimestamp !== errorTimestamp) {
+                    lastNotifiedErrorTimestamp = errorTimestamp;
+                    const errorUrl = latestError.requestUrl || 'N/A';
+                    const errorStatus = latestError.httpStatusCode || '?';
+                    const errorService = latestError.serviceType || 'UNKNOWN';
+                    const errorTime = new Date(latestError.requestTime).toLocaleTimeString();
+                    showToast(`❌ ERRO HTTP ${errorStatus} - ${errorService}<br><small>${errorTime}</small><br><small style="opacity: 0.9;">${errorUrl}</small>`);
+                }
+            }
+
+            requests.forEach(req => {
+                const reqDiv = document.createElement('div');
+                reqDiv.className = 'http-request-item';
+
+                // Adicionar classe de fase se disponível
+                if (req.phaseIndex !== null && req.phaseIndex !== undefined) {
+                    reqDiv.classList.add(`phase-${req.phaseIndex}`);
+                }
+
+                // Timestamp
+                const time = new Date(req.requestTime).toLocaleTimeString();
+
+                // Service badge
+                const serviceClass = `http-request-service service-${req.serviceType}`;
+                const serviceBadge = `<span class="${serviceClass}">${req.serviceType || 'UNKNOWN'}</span>`;
+
+                // HTTP Method badge
+                const methodBadge = `<span class="http-method">${req.httpMethod || 'GET'}</span>`;
+
+                // Status badge (color-coded)
+                let statusClass = 'http-status';
+                const statusCode = req.httpStatusCode || 0;
+                if (statusCode >= 200 && statusCode < 300) statusClass += ' http-status-2xx';
+                else if (statusCode >= 300 && statusCode < 400) statusClass += ' http-status-3xx';
+                else if (statusCode >= 400 && statusCode < 500) statusClass += ' http-status-4xx';
+                else if (statusCode >= 500) statusClass += ' http-status-5xx';
+
+                const statusBadge = `<span class="${statusClass}">${statusCode}</span>`;
+
+                // Duration
+                const duration = req.durationMs ? `${req.durationMs}ms` : '-';
+
+                // URL (truncated)
+                const url = req.requestUrl || 'N/A';
+
+                // Phase badge
+                const phaseBadge = (req.phaseIndex !== null && req.phaseIndex !== undefined)
+                    ? `<span class="phase-badge">Fase ${req.phaseIndex + 1}</span>`
+                    : '';
+
+                // Context info (comando + bounded context + agregado)
+                let contextInfo = '';
+                if (req.serviceType === 'PERSISTENCE_CRS' && req.commandName) {
+                    const bc = req.boundedContext || '?';
+                    const agg = req.aggregateName || '?';
+                    contextInfo = `<span style="color: #9C27B0; font-weight: bold; margin-left: 10px; font-size: 11px;">${req.commandName} → ${bc}.${agg}</span>`;
+                } else if (req.serviceType === 'PERSISTENCE_Q') {
+                    const entity = req.aggregateName || 'unknown';
+                    contextInfo = `<span style="color: #2196F3; font-weight: bold; margin-left: 10px; font-size: 11px;">query → ${entity}</span>`;
+                } else if (req.serviceType === 'MAESTRO' && req.commandName) {
+                    contextInfo = `<span style="color: #FF9800; font-weight: bold; margin-left: 10px; font-size: 11px;">${req.commandName} (orchestrated)</span>`;
+                }
+
+                reqDiv.innerHTML = `
+                    <span class="http-request-time">${time}</span>
+                    <div style="display: flex; align-items: center;">
+                        ${phaseBadge}
+                        ${serviceBadge}
+                        ${methodBadge}
+                        ${statusBadge}
+                    </div>
+                    <span class="http-url" title="${url}">${url}</span>
+                    ${contextInfo}
+                    <span class="http-duration">${duration}</span>
+                `;
+
+                container.appendChild(reqDiv);
+            });
+
+            // Scroll automático para o fim dos registros
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Show all requests
+        function showAllRequests() {
+            currentPhaseIndex = null;
+            fetchHttpRequests();
+            document.getElementById('show-all-requests-btn').disabled = true;
+            document.getElementById('show-phase-requests-btn').disabled = false;
+        }
+
+        // Show requests for specific phase
+        function showPhaseRequests(phaseIndex) {
+            currentPhaseIndex = phaseIndex;
+            fetchHttpRequests(phaseIndex);
+            document.getElementById('show-all-requests-btn').disabled = false;
+            document.getElementById('show-phase-requests-btn').disabled = true;
+        }
+
+        // Integração com auto-refresh: atualizar HTTP requests também
+        const originalFetchTimelineStatus = fetchTimelineStatus;
+        fetchTimelineStatus = function() {
+            originalFetchTimelineStatus();
+            // Refresh HTTP requests com mesmo filtro atual
+            if (currentPhaseIndex !== null) {
+                fetchHttpRequests(currentPhaseIndex);
+            } else {
+                fetchHttpRequests();
+            }
+        };
+
+        // Carregar HTTP requests inicialmente (todas)
+        fetchHttpRequests();
+
+        // ========== Modal Functions ==========
+
+        // Store timeline data globally
+        let currentTimelineData = null;
+
+        // Override updateDashboard to store timeline data
+        const originalUpdateDashboard = updateDashboard;
+        updateDashboard = function(timeline) {
+            currentTimelineData = timeline;
+            originalUpdateDashboard(timeline);
+        };
+
+        // Open Timeline Specification Modal
+        function openTimelineSpecModal() {
+            if (!currentTimelineData) {
+                alert('Dados da timeline ainda não carregados. Aguarde...');
+                return;
+            }
+
+            const modal = document.getElementById('timelineSpecModal');
+            const content = document.getElementById('timelineSpecContent');
+
+            // Display complete timeline configuration as formatted JSON
+            content.textContent = JSON.stringify(currentTimelineData, null, 2);
+
+            modal.style.display = 'block';
+        }
+
+        // Close Timeline Specification Modal
+        function closeTimelineSpecModal() {
+            const modal = document.getElementById('timelineSpecModal');
+            modal.style.display = 'none';
+        }
+
+        // Open Phase Specification Modal
+        function openPhaseSpecModal(phaseIndex) {
+            if (!currentTimelineData || !currentTimelineData.phases || !currentTimelineData.phases[phaseIndex]) {
+                alert('Dados da fase não encontrados.');
+                return;
+            }
+
+            const phase = currentTimelineData.phases[phaseIndex];
+            const modal = document.getElementById('phaseSpecModal');
+            const title = document.getElementById('phaseSpecTitle');
+            const content = document.getElementById('phaseSpecContent');
+
+            // Update modal title
+            title.textContent = `📋 Especificação: ${phase.phaseName}`;
+
+            // Display phase specification as formatted JSON
+            content.textContent = JSON.stringify(phase, null, 2);
+
+            modal.style.display = 'block';
+        }
+
+        // Close Phase Specification Modal
+        function closePhaseSpecModal() {
+            const modal = document.getElementById('phaseSpecModal');
+            modal.style.display = 'none';
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const timelineModal = document.getElementById('timelineSpecModal');
+            const phaseModal = document.getElementById('phaseSpecModal');
+
+            if (event.target === timelineModal) {
+                closeTimelineSpecModal();
+            }
+            if (event.target === phaseModal) {
+                closePhaseSpecModal();
+            }
+        };
+
+        // Close modal with ESC key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeTimelineSpecModal();
+                closePhaseSpecModal();
+            }
+        });
+
+        // Open Cluster Monitoring Dashboard
+        function openClusterMonitoring() {
+            const url = `cluster-monitoring.html?timelineId=${timelineId}`;
+            window.open(url, '_blank');
+        }
+
+        // Open Maestro Metrics Dashboard
+        function openMaestroMetrics() {
+            const url = `maestro-metrics.html?timelineId=${timelineId}`;
+            window.open(url, '_blank');
+        }
+
+        // Open Persistence-CRS Metrics Dashboard
+        function openPersistenceCrsMetrics() {
+            const url = `persistence-crs-metrics.html?timelineId=${timelineId}`;
+            window.open(url, '_blank');
+        }
+
+        // Open Persistence-Q Metrics Dashboard
+        function openPersistenceQMetrics() {
+            const url = `persistence-q-metrics.html?timelineId=${timelineId}`;
+            window.open(url, '_blank');
+        }
+    </script>
+</body>
+</html>

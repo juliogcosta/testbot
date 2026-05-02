@@ -1,0 +1,72 @@
+{
+  "timelineName": "Load Test - Custom 3-Phase (164 workflows)",
+  "config": {
+    "phases": [
+      {
+        "phaseName": "Phase 1 - Fluxo Completo",
+        "startAfterMinutes": 0,
+        "durationMinutes": 1,
+        "scenarios": [
+          {
+            "scenarioName": "phase1-completo",
+            "count": 5,
+            "workflow": {
+              "workflowName": "phase1-completo",
+              "description": "Fluxo completo: solicitar → ajustar → confirmar → finalizar",
+              "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+              "tenantPid": "42f6145z-231y-4af3-9513-4ea11545fe6k",
+              "config": {
+                "executionMode": "maestro",
+                "stopOnError": false,
+                "delayBetweenCommands": 100,
+                "collectMetrics": true,
+                "parallelExecution": false
+              },
+              "steps": [
+              {
+                "stepId": 1,
+                "commandName": "solicitar",
+                "virtualIdRef": "atd",
+                "mode": "auto",
+                "toElement": "Suporte.Cliente.startEvent.Iniciar Solicitacao de Atendimento",
+                "expectedStatus": [
+                  "COMPLETED"
+                ],
+                "aggregateState": "solicitado"
+              },
+              {
+                "stepId": 2,
+                "commandName": "ajustar",
+                "virtualIdRef": "atd",
+                "mode": "auto",
+                "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Ajustar Atendimento",
+                "dependsOn": [
+                  1
+                ],
+                "expectedStatus": [
+                  "WAITING_EVENT"
+                ],
+                "aggregateState": "ajustado"
+              },
+              {
+                "stepId": 3,
+                "commandName": "cancelar",
+                "virtualIdRef": "atd",
+                "mode": "auto",
+                "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Cancelar Atendimento",
+                "dependsOn": [
+                  2
+                ],
+                "expectedStatus": [
+                  "COMPLETED"
+                ],
+                "aggregateState": "cancelado"
+              }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

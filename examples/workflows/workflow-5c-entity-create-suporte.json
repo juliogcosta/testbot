@@ -1,0 +1,36 @@
+{
+  "workflowName": "exemplo-entity-create-suporte",
+  "description": "Exemplo de workflow com steps de criação de entidades via persistence-crs (tenant suporte)",
+  "tenantId": "38d3c643-4e7f-379b-88bd-8e450e40961c",
+  "config": {
+    "stopOnError": true,
+    "delayBetweenCommands": 500,
+    "aggregateCount": 1,
+    "parallelExecution": false,
+    "collectMetrics": true
+  },
+  "steps": [
+    {
+      "stepId": 1,
+      "stepType": "entity-create",
+      "entityName": "cliente",
+      "mode": "auto",
+      "description": "Criar cliente automaticamente via EntityController"
+    },
+    {
+      "stepId": 2,
+      "stepType": "entity-create",
+      "entityName": "prestador",
+      "mode": "auto",
+      "description": "Criar prestador automaticamente via EntityController"
+    },
+    {
+      "stepId": 3,
+      "stepType": "entity-create",
+      "entityName": "servico",
+      "mode": "auto",
+      "dependsOn": [2],
+      "description": "Criar serviço automaticamente após prestador"
+    }
+  ]
+}

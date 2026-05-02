@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timeline Execution Charts - {TIMELINE_ID}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #2E86AB 0%, #006BA4 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .section {
+            padding: 30px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .section:last-child {
+            border-bottom: none;
+        }
+
+        .section-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2E86AB;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #2E86AB;
+        }
+
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .chart-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .chart-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .chart-card img {
+            width: 100%;
+            display: block;
+            cursor: pointer;
+        }
+
+        .chart-card-title {
+            padding: 15px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #2C3E50;
+            background: white;
+        }
+
+        .dashboard-card {
+            grid-column: 1 / -1;
+        }
+
+        /* Modal para visualização ampliada */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+        }
+
+        .modal-content {
+            margin: auto;
+            display: block;
+            max-width: 95%;
+            max-height: 95%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .close {
+            position: absolute;
+            top: 20px;
+            right: 40px;
+            color: #f1f1f1;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close:hover {
+            color: #bbb;
+        }
+
+        footer {
+            background: #2C3E50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        @media (max-width: 768px) {
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Timeline Execution Charts</h1>
+            <p>Timeline ID: {TIMELINE_ID} | Generated: {GENERATED_DATE}</p>
+        </header>
+
+        <!-- Executive Summary -->
+        <div class="section">
+            <div class="section-title">📊 Executive Summary</div>
+            <div class="chart-grid">
+                <div class="chart-card dashboard-card">
+                    <img src="00_executive_summary.png" alt="Executive Summary" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Dashboard Executivo - KPIs Principais</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timeline Analysis -->
+        <div class="section">
+            <div class="section-title">📈 Timeline Analysis</div>
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <img src="phase_request_breakdown.png" alt="Phase Request Breakdown" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Breakdown de Requisições por Fase</div>
+                </div>
+                <div class="chart-card">
+                    <img src="cqrs_command_distribution.png" alt="CQRS Command Distribution" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Distribuição de Comandos CQRS</div>
+                </div>
+                <div class="chart-card">
+                    <img src="phase_throughput_comparison.png" alt="Throughput Comparison" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Throughput Real vs Planejado</div>
+                </div>
+                <div class="chart-card">
+                    <img src="phase_execution_timeline.png" alt="Phase Execution Timeline" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Timeline de Execução (Gantt Chart)</div>
+                </div>
+                <div class="chart-card dashboard-card">
+                    <img src="load_vs_infrastructure_correlation.png" alt="Load vs Infrastructure" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Correlação: Carga vs Infraestrutura</div>
+                </div>
+                <div class="chart-card dashboard-card">
+                    <img src="phase_command_latency_correlation.png" alt="Phase Command Latency Correlation" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Correlação: Fases × Comandos × Latência (4 painéis)</div>
+                </div>
+                <div class="chart-card dashboard-card">
+                    <img src="service_latency_breakdown.png" alt="Service Latency Breakdown" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Latência por Serviço (MAESTRO, PERSISTENCE_CRS, PERSISTENCE_Q, EXP_ROBOT)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cluster Metrics -->
+        <div class="section">
+            <div class="section-title">🖥️ Cluster Metrics</div>
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <img src="cluster_cpu_by_deployment.png" alt="CPU by Deployment" onclick="openModal(this.src)">
+                    <div class="chart-card-title">CPU por Deployment</div>
+                </div>
+                <div class="chart-card">
+                    <img src="cluster_memory_by_deployment.png" alt="Memory by Deployment" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Memória por Deployment</div>
+                </div>
+                <div class="chart-card">
+                    <img src="cluster_pods_by_deployment.png" alt="Pods by Deployment" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Pods por Deployment (com pod-minutos)</div>
+                </div>
+                <div class="chart-card">
+                    <img src="cluster_total_pods.png" alt="Total Pods" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Total de Pods (com remoção de outliers)</div>
+                </div>
+                <div class="chart-card dashboard-card">
+                    <img src="cluster_hpa_metrics.png" alt="HPA Metrics" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Métricas HPA (com pod-minutos)</div>
+                </div>
+                <div class="chart-card">
+                    <img src="cluster_request_rate.png" alt="Request Rate" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Taxa de Requisições</div>
+                </div>
+                <div class="chart-card">
+                    <img src="cluster_pod_restarts.png" alt="Pod Restarts" onclick="openModal(this.src)" onerror="this.parentElement.style.display='none'">
+                    <div class="chart-card-title">Pods com Restarts (Top 20)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- HTTP Metrics -->
+        <div class="section">
+            <div class="section-title">🌐 HTTP Metrics</div>
+            <div class="chart-grid">
+                <div class="chart-card dashboard-card">
+                    <img src="latency_percentiles_consolidated.png" alt="Latency Percentiles" onclick="openModal(this.src)">
+                    <div class="chart-card-title">Percentis de Latência Consolidados (p50, p95, p99)</div>
+                </div>
+                <div class="chart-card">
+                    <img src="exp-robot_latency_timeline.png" alt="Exp-Robot Latency" onclick="openModal(this.src)" onerror="this.parentElement.style.display='none'">
+                    <div class="chart-card-title">Exp-Robot: Latência (com estatísticas)</div>
+                </div>
+                <div class="chart-card">
+                    <img src="maestro_latency_timeline.png" alt="Maestro Latency" onclick="openModal(this.src)" onerror="this.parentElement.style.display='none'">
+                    <div class="chart-card-title">Maestro: Latência (com estatísticas)</div>
+                </div>
+                <div class="chart-card">
+                    <img src="persistence-crs_latency_timeline.png" alt="Persistence-CRS Latency" onclick="openModal(this.src)" onerror="this.parentElement.style.display='none'">
+                    <div class="chart-card-title">Persistence-CRS: Latência (com estatísticas)</div>
+                </div>
+                <div class="chart-card">
+                    <img src="persistence-q_latency_timeline.png" alt="Persistence-Q Latency" onclick="openModal(this.src)" onerror="this.parentElement.style.display='none'">
+                    <div class="chart-card-title">Persistence-Q: Latência (com estatísticas)</div>
+                </div>
+                <div class="chart-card">
+                    <img src="exp-robot_status_distribution.png" alt="Exp-Robot Status" onclick="openModal(this.src)" onerror="this.parentElement.style.display='none'">
+                    <div class="chart-card-title">Exp-Robot: Distribuição de Status HTTP</div>
+                </div>
+                <div class="chart-card">
+                    <img src="maestro_status_distribution.png" alt="Maestro Status" onclick="openModal(this.src)" onerror="this.parentElement.style.display='none'">
+                    <div class="chart-card-title">Maestro: Distribuição de Status HTTP</div>
+                </div>
+                <div class="chart-card">
+                    <img src="persistence-crs_status_distribution.png" alt="Persistence-CRS Status" onclick="openModal(this.src)" onerror="this.parentElement.style.display='none'">
+                    <div class="chart-card-title">Persistence-CRS: Distribuição de Status HTTP</div>
+                </div>
+                <div class="chart-card">
+                    <img src="persistence-q_status_distribution.png" alt="Persistence-Q Status" onclick="openModal(this.src)" onerror="this.parentElement.style.display='none'">
+                    <div class="chart-card-title">Persistence-Q: Distribuição de Status HTTP</div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>🤖 Generated by generate-charts.py v2.0 | YCodify Platform</p>
+            <p>Publication-quality charts (DPI 300) | Colorblind-friendly palette</p>
+        </footer>
+    </div>
+
+    <!-- Modal para visualização ampliada -->
+    <div id="myModal" class="modal" onclick="closeModal()">
+        <span class="close">&times;</span>
+        <img class="modal-content" id="modalImg">
+    </div>
+
+    <script>
+        function openModal(src) {
+            document.getElementById('myModal').style.display = 'block';
+            document.getElementById('modalImg').src = src;
+        }
+
+        function closeModal() {
+            document.getElementById('myModal').style.display = 'none';
+        }
+
+        // Fechar modal com ESC
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>

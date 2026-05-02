@@ -1,0 +1,24 @@
+# Pastas temporárias e de build
+trash/
+target/
+backup/
+bck/
+backup/
+logs/
+jars/
+data/
+docs/
+referencia/
+
+# Ferramentas e IDEs
+.settings/
+.project
+.classpath
+.mvn/
+
+# Arquivos temporários e binários
+*~
+*.jar
+*.class
+
+.factorypath

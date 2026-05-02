@@ -1,0 +1,66 @@
+{
+  "batchName": "teste-batch-2min",
+  "config": {
+    "durationMinutes": 2,
+    "scenarios": [
+      {
+        "scenarioName": "fluxo-completo",
+        "count": 3,
+        "workflow": {
+          "workflowName": "fluxo-completo",
+          "description": "Fluxo: solicitar → ajustar → confirmar",
+          "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+          "config": {
+            "stopOnError": true,
+            "delayBetweenCommands": 500
+          },
+          "steps": [
+            {
+              "stepId": 1,
+              "commandName": "solicitar",
+              "virtualIdRef": "atd_completo",
+              "mode": "auto"
+            },
+            {
+              "stepId": 2,
+              "commandName": "ajustar",
+              "virtualIdRef": "atd_completo",
+              "mode": "auto",
+              "dependsOn": [1]
+            },
+            {
+              "stepId": 3,
+              "commandName": "confirmar",
+              "virtualIdRef": "atd_completo",
+              "mode": "auto",
+              "dependsOn": [2]
+            }
+          ]
+        }
+      },
+      {
+        "scenarioName": "apenas-solicitar",
+        "count": 2,
+        "workflow": {
+          "workflowName": "apenas-solicitar",
+          "description": "Apenas solicitar atendimento",
+          "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+          "config": {
+            "stopOnError": true
+          },
+          "steps": [
+            {
+              "stepId": 1,
+              "commandName": "solicitar",
+              "virtualIdRef": "atd_simples",
+              "mode": "auto"
+            }
+          ]
+        }
+      }
+    ],
+    "randomizeOrder": true,
+    "waitForCompletion": false,
+    "distributionStrategy": "uniform"
+  }
+}

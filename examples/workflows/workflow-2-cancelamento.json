@@ -1,0 +1,34 @@
+{
+  "workflowName": "fluxo-cancelamento",
+  "description": "Fluxo de cancelamento: solicitar → ajustar → cancelar (3 agregados)",
+  "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+  "config": {
+    "stopOnError": true,
+    "delayBetweenCommands": 1000,
+    "aggregateCount": 3,
+    "parallelExecution": false,
+    "collectMetrics": true
+  },
+  "steps": [
+    {
+      "stepId": 1,
+      "commandName": "solicitar",
+      "virtualIdRef": "atd_cancelar",
+      "mode": "auto"
+    },
+    {
+      "stepId": 2,
+      "commandName": "ajustar",
+      "virtualIdRef": "atd_cancelar",
+      "mode": "auto",
+      "dependsOn": [1]
+    },
+    {
+      "stepId": 3,
+      "commandName": "cancelar",
+      "virtualIdRef": "atd_cancelar",
+      "mode": "auto",
+      "dependsOn": [2]
+    }
+  ]
+}

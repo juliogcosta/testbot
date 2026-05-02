@@ -1,0 +1,471 @@
+{
+  "timelineName": "Load Test - Custom 3-CRS Commands + Entity Creation",
+  "config": {
+    "phases": [
+      {
+        "phaseName": "Phase 1 - CRS Commands and Entities Creation",
+        "startAfterMinutes": 0,
+        "durationMinutes": 2,
+        "scenarios": [
+          {
+            "scenarioName": "phase1-to-cancel",
+            "count": 38,
+            "workflow": {
+              "workflowName": "phase1-to-cancel",
+              "description": "Fluxo completo: solicitar → ajustar → confirmar → finalizar",
+              "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+              "tenantPid": "42f6145z-231y-4af3-9513-4ea11545fe6k",
+              "config": {
+                "executionMode": "maestro",
+                "stopOnError": false,
+                "delayBetweenCommands": 100,
+                "collectMetrics": true,
+                "parallelExecution": false
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "commandName": "solicitar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Suporte.Cliente.startEvent.Iniciar Solicitacao de Atendimento",
+                  "expectedStatus": [
+                    "COMPLETED"
+                  ],
+                  "aggregateState": "solicitado"
+                },
+                {
+                  "stepId": 2,
+                  "commandName": "ajustar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Ajustar Atendimento",
+                  "dependsOn": [
+                    1
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "ajustado"
+                },
+                {
+                  "stepId": 3,
+                  "commandName": "cancelar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Cancelar Atendimento",
+                  "dependsOn": [
+                    2
+                  ],
+                  "expectedStatus": [
+                    "COMPLETED"
+                  ],
+                  "aggregateState": "cancelado"
+                }
+              ]
+            }
+          },
+          {
+            "scenarioName": "phase1-criar-clientes",
+            "count": 1,
+            "workflow": {
+              "workflowName": "phase1-criar-cliente",
+              "description": "Criação de clientes para testes",
+              "tenantId": "38d3c643-4e7f-379b-88bd-8e450e40961c",
+              "config": {
+                "stopOnError": false,
+                "collectMetrics": true,
+                "executionMode": "direct"
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "stepType": "entity-create",
+                  "entityName": "cliente",
+                  "mode": "auto",
+                  "description": "Criar cliente automaticamente"
+                },
+                {
+                  "stepId": 2,
+                  "stepType": "entity-create",
+                  "entityName": "prestador",
+                  "mode": "auto",
+                  "description": "Criar prestador automaticamente"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "phaseName": "Phase 2 - CRS Commands and Entities Creation",
+        "startAfterMinutes": 1,
+        "durationMinutes": 2,
+        "scenarios": [
+          {
+            "scenarioName": "phase2-to-finalizar-with-ocorrido",
+            "count": 42,
+            "workflow": {
+              "workflowName": "phase2-to-finalizar-with-ocorrido",
+              "description": "Fluxo completo: solicitar → ajustar → confirmar → ocorrido → finalizar",
+              "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+              "tenantPid": "42f6145z-231y-4af3-9513-4ea11545fe6k",
+              "config": {
+                "executionMode": "maestro",
+                "stopOnError": false,
+                "delayBetweenCommands": 100,
+                "collectMetrics": true,
+                "parallelExecution": false
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "commandName": "solicitar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Suporte.Cliente.startEvent.Iniciar Solicitacao de Atendimento",
+                  "expectedStatus": [
+                    "COMPLETED"
+                  ],
+                  "aggregateState": "solicitado"
+                },
+                {
+                  "stepId": 2,
+                  "commandName": "ajustar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Ajustar Atendimento",
+                  "dependsOn": [
+                    1
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "ajustado"
+                },
+                {
+                  "stepId": 3,
+                  "commandName": "confirmar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Receber Confirmacao de Atendimento",
+                  "dependsOn": [
+                    2
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "confirmado"
+                },
+                {
+                  "stepId": 4,
+                  "commandName": "ocorrencia",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Registrar Ocorrencia",
+                  "dependsOn": [
+                    3
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "ocorrido"
+                },
+                {
+                  "stepId": 5,
+                  "commandName": "finalizar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Finalizar Atendimento",
+                  "dependsOn": [
+                    4
+                  ],
+                  "expectedStatus": [
+                    "COMPLETED"
+                  ],
+                  "aggregateState": "finalizado"
+                }
+              ]
+            }
+          },
+          {
+            "scenarioName": "phase2-criar-clientes",
+            "count": 8,
+            "workflow": {
+              "workflowName": "phase2-criar-cliente",
+              "description": "Criação de clientes e prestadores para testes",
+              "tenantId": "38d3c643-4e7f-379b-88bd-8e450e40961c",
+              "config": {
+                "stopOnError": false,
+                "collectMetrics": true,
+                "executionMode": "direct"
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "stepType": "entity-create",
+                  "entityName": "cliente",
+                  "mode": "auto",
+                  "description": "Criar cliente automaticamente"
+                },
+                {
+                  "stepId": 2,
+                  "stepType": "entity-create",
+                  "entityName": "prestador",
+                  "mode": "auto",
+                  "description": "Criar prestador automaticamente"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "phaseName": "Phase 3 - CRS Commands and Entities Creation",
+        "startAfterMinutes": 3,
+        "durationMinutes": 3,
+        "scenarios": [
+          {
+            "scenarioName": "phase3-to-finalizar-with-2x_ocorrido",
+            "count": 78,
+            "workflow": {
+              "workflowName": "phase3-to-finalizar-with-2x_ocorrido",
+              "description": "Fluxo completo: solicitar → ajustar → confirmar → ocorrido → ocorrido → finalizar",
+              "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+              "tenantPid": "42f6145z-231y-4af3-9513-4ea11545fe6k",
+              "config": {
+                "executionMode": "maestro",
+                "stopOnError": false,
+                "delayBetweenCommands": 100,
+                "collectMetrics": true,
+                "parallelExecution": false
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "commandName": "solicitar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Suporte.Cliente.startEvent.Iniciar Solicitacao de Atendimento",
+                  "expectedStatus": [
+                    "COMPLETED"
+                  ],
+                  "aggregateState": "solicitado"
+                },
+                {
+                  "stepId": 2,
+                  "commandName": "ajustar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Ajustar Atendimento",
+                  "dependsOn": [
+                    1
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "ajustado"
+                },
+                {
+                  "stepId": 3,
+                  "commandName": "confirmar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Receber Confirmacao de Atendimento",
+                  "dependsOn": [
+                    2
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "confirmado"
+                },
+                {
+                  "stepId": 4,
+                  "commandName": "ocorrencia",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Registrar Ocorrencia",
+                  "dependsOn": [
+                    3
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "ocorrido"
+                },
+                {
+                  "stepId": 5,
+                  "commandName": "ocorrencia",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Registrar Ocorrencia",
+                  "dependsOn": [
+                    4
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "ocorrido"
+                },
+                {
+                  "stepId": 6,
+                  "commandName": "finalizar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Finalizar Atendimento",
+                  "dependsOn": [
+                    5
+                  ],
+                  "expectedStatus": [
+                    "COMPLETED"
+                  ],
+                  "aggregateState": "finalizado"
+                }
+              ]
+            }
+          },
+          {
+            "scenarioName": "phase3-criar-clientes",
+            "count": 6,
+            "workflow": {
+              "workflowName": "phase3-criar-cliente",
+              "description": "Criação de clientes e prestadores para testes",
+              "tenantId": "38d3c643-4e7f-379b-88bd-8e450e40961c",
+              "config": {
+                "stopOnError": false,
+                "collectMetrics": true,
+                "executionMode": "direct"
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "stepType": "entity-create",
+                  "entityName": "cliente",
+                  "mode": "auto",
+                  "description": "Criar cliente automaticamente"
+                },
+                {
+                  "stepId": 2,
+                  "stepType": "entity-create",
+                  "entityName": "prestador",
+                  "mode": "auto",
+                  "description": "Criar prestador automaticamente"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "phaseName": "Phase 4 - CRS Commands and Entities Creation",
+        "startAfterMinutes": 6,
+        "durationMinutes": 3,
+        "scenarios": [
+          {
+            "scenarioName": "phase4-to-finalizar",
+            "count": 12,
+            "workflow": {
+              "workflowName": "phase4-to-finalizar",
+              "description": "Fluxo completo: solicitar → ajustar → confirmar → finalizar",
+              "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+              "tenantPid": "42f6145z-231y-4af3-9513-4ea11545fe6k",
+              "config": {
+                "executionMode": "maestro",
+                "stopOnError": false,
+                "delayBetweenCommands": 100,
+                "collectMetrics": true,
+                "parallelExecution": false
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "commandName": "solicitar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Suporte.Cliente.startEvent.Iniciar Solicitacao de Atendimento",
+                  "expectedStatus": [
+                    "COMPLETED"
+                  ],
+                  "aggregateState": "solicitado"
+                },
+                {
+                  "stepId": 2,
+                  "commandName": "ajustar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Ajustar Atendimento",
+                  "dependsOn": [
+                    1
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "ajustado"
+                },
+                {
+                  "stepId": 3,
+                  "commandName": "confirmar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Receber Confirmacao de Atendimento",
+                  "dependsOn": [
+                    2
+                  ],
+                  "expectedStatus": [
+                    "WAITING_EVENT"
+                  ],
+                  "aggregateState": "confirmado"
+                },
+                {
+                  "stepId": 4,
+                  "commandName": "finalizar",
+                  "virtualIdRef": "atd",
+                  "mode": "auto",
+                  "toElement": "Assistencia.Atendimento.intermediateCatchEvent.Finalizar Atendimento",
+                  "dependsOn": [
+                    3
+                  ],
+                  "expectedStatus": [
+                    "COMPLETED"
+                  ],
+                  "aggregateState": "finalizado"
+                }
+              ]
+            }
+          },
+          {
+            "scenarioName": "phase4-criar-clientes",
+            "count": 1,
+            "workflow": {
+              "workflowName": "phase1-criar-cliente",
+              "description": "Criação de clientes e prestadores para testes",
+              "tenantId": "38d3c643-4e7f-379b-88bd-8e450e40961c",
+              "config": {
+                "stopOnError": false,
+                "collectMetrics": true,
+                "executionMode": "direct"
+              },
+              "steps": [
+                {
+                  "stepId": 1,
+                  "stepType": "entity-create",
+                  "entityName": "cliente",
+                  "mode": "auto",
+                  "description": "Criar cliente automaticamente"
+                },
+                {
+                  "stepId": 2,
+                  "stepType": "entity-create",
+                  "entityName": "prestador",
+                  "mode": "auto",
+                  "description": "Criar prestador automaticamente"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cluster Monitoring Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .header h1 { margin: 0 0 10px 0; color: #333; }
+        .header p { margin: 5px 0; color: #666; font-size: 14px; }
+
+        /* Metrics cards */
+        .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .metric-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); text-align: center; }
+        .metric-value { font-size: 28px; font-weight: bold; color: #333; }
+        .metric-label { font-size: 13px; color: #666; margin-top: 8px; }
+        .metric-sublabel { font-size: 11px; color: #999; margin-top: 4px; }
+
+        /* Section containers */
+        .section { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .section h2 { margin: 0 0 15px 0; color: #333; font-size: 18px; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; }
+
+        /* Phase filter buttons */
+        .phase-filters { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+        .phase-filter-btn { padding: 8px 16px; border: 2px solid #ddd; border-radius: 4px; background: white; cursor: pointer; font-size: 13px; transition: all 0.3s; }
+        .phase-filter-btn:hover { background: #f5f5f5; }
+        .phase-filter-btn.active { background: #2196F3; color: white; border-color: #2196F3; }
+
+        /* Tables */
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e0e0e0; }
+        th { background: #f9f9f9; font-weight: bold; color: #555; text-transform: uppercase; font-size: 11px; }
+        tr:hover { background: #f5f5f5; }
+
+        /* Status badges */
+        .status-badge { display: inline-block; padding: 4px 8px; border-radius: 3px; font-size: 11px; font-weight: bold; }
+        .status-Running { background: #4CAF50; color: white; }
+        .status-Pending { background: #FFC107; color: black; }
+        .status-Failed { background: #F44336; color: white; }
+        .status-Unknown { background: #9E9E9E; color: white; }
+
+        /* Resource usage bars */
+        .resource-bar { width: 100%; height: 20px; background: #e0e0e0; border-radius: 3px; overflow: hidden; position: relative; }
+        .resource-fill { height: 100%; background: linear-gradient(90deg, #4CAF50, #8BC34A); transition: width 0.3s; }
+        .resource-fill.high { background: linear-gradient(90deg, #FF9800, #FFB74D); }
+        .resource-fill.critical { background: linear-gradient(90deg, #F44336, #E57373); }
+        .resource-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 11px; font-weight: bold; color: #333; }
+
+        /* Request rate comparison */
+        .rate-comparison { display: flex; gap: 20px; align-items: center; margin-top: 10px; }
+        .rate-item { flex: 1; }
+        .rate-value { font-size: 24px; font-weight: bold; color: #333; }
+        .rate-label { font-size: 12px; color: #666; margin-top: 5px; }
+        .rate-diff { font-size: 14px; margin-top: 5px; }
+        .rate-diff.positive { color: #4CAF50; }
+        .rate-diff.negative { color: #F44336; }
+
+        /* Timeline visualization */
+        .timeline-viz { margin-top: 20px; }
+        .timeline-item { display: flex; gap: 15px; padding: 10px; border-left: 4px solid #ddd; margin-bottom: 10px; background: #fafafa; border-radius: 4px; align-items: center; }
+        .timeline-item.phase-0 { border-left-color: #4CAF50; background: #f1f8f4; }
+        .timeline-item.phase-1 { border-left-color: #2196F3; background: #e3f2fd; }
+        .timeline-item.phase-2 { border-left-color: #FF9800; background: #fff3e0; }
+        .timeline-item.phase-3 { border-left-color: #9C27B0; background: #f3e5f5; }
+        .timeline-item.phase-4 { border-left-color: #F44336; background: #ffebee; }
+        .timeline-time { font-size: 11px; color: #666; min-width: 80px; }
+        .timeline-sequence { font-size: 11px; color: #999; min-width: 40px; }
+
+        /* Buttons */
+        .btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; margin-right: 10px; }
+        .btn-primary { background: #2196F3; color: white; }
+        .btn-secondary { background: #9E9E9E; color: white; }
+        .btn:hover { opacity: 0.9; }
+
+        /* Expandable sections */
+        .expandable { margin-top: 15px; }
+        .expand-btn { cursor: pointer; padding: 8px 12px; background: #f0f0f0; border-radius: 4px; display: inline-block; font-size: 13px; transition: background 0.3s; }
+        .expand-btn:hover { background: #e0e0e0; }
+        .expand-content { display: none; margin-top: 10px; padding: 15px; background: #fafafa; border-radius: 4px; border: 1px solid #e0e0e0; }
+        .expand-content.open { display: block; }
+
+        /* Loading indicator */
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #2196F3; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Empty state */
+        .empty-state { text-align: center; padding: 40px; color: #999; }
+
+        /* Footer */
+        .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
+
+        /* Refresh interval selector */
+        .refresh-controls { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+        .refresh-controls label { color: #666; }
+        .refresh-controls select { padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; }
+
+        /* Chart containers */
+        .chart-container { position: relative; height: 300px; margin-top: 20px; }
+        .chart-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 20px; }
+        .chart-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .chart-card h3 { margin: 0 0 15px 0; color: #333; font-size: 16px; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 Cluster Monitoring Dashboard</h1>
+            <p id="timeline-info">Timeline: <strong id="timeline-id">Carregando...</strong></p>
+            <p id="snapshot-info">Snapshots coletados: <strong id="snapshot-count">0</strong> | Intervalo de medição: <strong id="measurement-interval">5s</strong></p>
+
+            <div class="refresh-controls" style="margin-top: 15px;">
+                <label for="refresh-interval">Atualização automática:</label>
+                <select id="refresh-interval" onchange="changeRefreshInterval()">
+                    <option value="1000">1s</option>
+                    <option value="2000">2s</option>
+                    <option value="3000">3s</option>
+                    <option value="5000" selected>5s</option>
+                    <option value="10000">10s</option>
+                    <option value="0">Desabilitado</option>
+                </select>
+                <button class="btn btn-primary" onclick="fetchSnapshots()" style="padding: 6px 12px; margin: 0;">Atualizar Agora</button>
+                <button class="btn btn-secondary" onclick="window.location.href='timeline.html?timelineId=' + timelineId" style="padding: 6px 12px; margin: 0;">← Voltar Timeline</button>
+            </div>
+        </div>
+
+        <!-- Current Snapshot Metrics -->
+        <div id="current-metrics-section" style="display: none;">
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div id="total-pods" class="metric-value">0</div>
+                    <div class="metric-label">Total de Pods</div>
+                    <div id="ready-pods" class="metric-sublabel">0 prontos</div>
+                </div>
+                <div class="metric-card">
+                    <div id="total-restarts" class="metric-value">0</div>
+                    <div class="metric-label">Total de Restarts</div>
+                    <div id="avg-restarts" class="metric-sublabel">0 média/pod</div>
+                </div>
+                <div class="metric-card">
+                    <div id="avg-cpu" class="metric-value">-</div>
+                    <div class="metric-label">CPU Médio</div>
+                    <div class="metric-sublabel">Todos os deployments</div>
+                </div>
+                <div class="metric-card">
+                    <div id="avg-memory" class="metric-value">-</div>
+                    <div class="metric-label">Memória Média</div>
+                    <div class="metric-sublabel">Todos os deployments</div>
+                </div>
+            </div>
+
+            <!-- Request Rate Comparison -->
+            <div class="section">
+                <h2>📊 Taxa de Requisições (Planejada vs Real)</h2>
+                <div class="rate-comparison">
+                    <div class="rate-item">
+                        <div id="planned-rate" class="rate-value">0</div>
+                        <div class="rate-label">Requisições/min (Planejada)</div>
+                    </div>
+                    <div style="font-size: 24px; color: #999;">→</div>
+                    <div class="rate-item">
+                        <div id="actual-rate" class="rate-value">0</div>
+                        <div class="rate-label">Requisições/min (Real)</div>
+                    </div>
+                    <div class="rate-item">
+                        <div id="rate-diff" class="rate-diff">-</div>
+                        <div class="rate-label">Diferença</div>
+                    </div>
+                </div>
+
+                <div class="expandable" style="margin-top: 20px;">
+                    <div class="expand-btn" onclick="toggleExpand('request-endpoints')">📋 Ver detalhamento por endpoint</div>
+                    <div id="request-endpoints" class="expand-content">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Endpoint</th>
+                                    <th>Total de Requisições</th>
+                                </tr>
+                            </thead>
+                            <tbody id="endpoints-table-body">
+                                <tr><td colspan="2" style="text-align: center; color: #999;">Nenhum dado disponível</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dynamic Charts Section -->
+        <div id="charts-section" style="display: none;">
+            <!-- Request Rate Chart -->
+            <div class="section">
+                <h2>📈 Taxa de Requisições Real ao Longo do Tempo</h2>
+                <div class="chart-container">
+                    <canvas id="requestRateChart"></canvas>
+                </div>
+            </div>
+
+            <!-- CPU and Memory Charts Grid -->
+            <div class="chart-grid">
+                <!-- CPU by Deployment -->
+                <div class="chart-card">
+                    <h3>🔷 CPU por Deployment</h3>
+                    <div class="chart-container" style="height: 250px;">
+                        <canvas id="cpuDeploymentChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Memory by Deployment -->
+                <div class="chart-card">
+                    <h3>💾 Memória por Deployment</h3>
+                    <div class="chart-container" style="height: 250px;">
+                        <canvas id="memoryDeploymentChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Pods Chart -->
+            <div class="section">
+                <h2>📦 Total de Pods Ativos ao Longo do Tempo</h2>
+                <div class="chart-container">
+                    <canvas id="totalPodsChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Pods by Deployment Chart -->
+            <div class="section">
+                <h2>📊 Pods por Deployment ao Longo do Tempo</h2>
+                <div class="chart-container">
+                    <canvas id="podsDeploymentChart"></canvas>
+                </div>
+            </div>
+
+            <!-- CPU by Pod (Expandable) -->
+            <div class="section">
+                <h2>🔍 CPU por Pod (Detalhado)</h2>
+                <div class="expandable">
+                    <div class="expand-btn" onclick="toggleExpand('cpu-pod-charts')">📋 Expandir gráficos de CPU por pod</div>
+                    <div id="cpu-pod-charts" class="expand-content">
+                        <div id="cpu-pod-charts-container"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Memory by Pod (Expandable) -->
+            <div class="section">
+                <h2>🔍 Memória por Pod (Detalhado)</h2>
+                <div class="expandable">
+                    <div class="expand-btn" onclick="toggleExpand('memory-pod-charts')">📋 Expandir gráficos de memória por pod</div>
+                    <div id="memory-pod-charts" class="expand-content">
+                        <div id="memory-pod-charts-container"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Phase Filter -->
+        <div class="section">
+            <h2>🎯 Filtrar por Fase</h2>
+            <div class="phase-filters">
+                <button class="phase-filter-btn active" onclick="filterByPhase(null)">Todas as Fases</button>
+                <div id="phase-buttons-container"></div>
+            </div>
+        </div>
+
+        <!-- Deployment Metrics -->
+        <div class="section">
+            <h2>🚀 Métricas por Deployment (Agregado)</h2>
+            <div class="table-container">
+                <table id="deployment-table">
+                    <thead>
+                        <tr>
+                            <th>Deployment</th>
+                            <th>Replicas (Atual/Desejado)</th>
+                            <th>Pods Prontos</th>
+                            <th>Restarts</th>
+                            <th>CPU Médio (Taxa)</th>
+                            <th>Memória Média (Taxa)</th>
+                            <th>HPA Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="deployment-table-body">
+                        <tr><td colspan="7" class="loading"><div class="spinner"></div><p>Carregando...</p></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Individual Pod Metrics -->
+        <div class="section">
+            <h2>📦 Métricas Individuais de Pods</h2>
+            <div class="expandable">
+                <div class="expand-btn" onclick="toggleExpand('pod-metrics')">📋 Expandir métricas de pods individuais</div>
+                <div id="pod-metrics" class="expand-content">
+                    <div class="table-container">
+                        <table id="pod-table">
+                            <thead>
+                                <tr>
+                                    <th>Pod</th>
+                                    <th>Status</th>
+                                    <th>CPU</th>
+                                    <th>Memória</th>
+                                    <th>Restarts</th>
+                                    <th>Idade</th>
+                                    <th>Node</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pod-table-body">
+                                <tr><td colspan="7" style="text-align: center; color: #999;">Nenhum dado disponível</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timeline of Snapshots -->
+        <div class="section">
+            <h2>⏱️ Timeline de Snapshots</h2>
+            <p style="font-size: 12px; color: #666; margin-bottom: 15px;">
+                Histórico de todas as medições coletadas (mais recentes primeiro)
+            </p>
+            <div class="expandable">
+                <div class="expand-btn" onclick="toggleExpand('snapshot-timeline')">📋 Expandir timeline de snapshots</div>
+                <div id="snapshot-timeline" class="expand-content">
+                    <div id="timeline-container" class="timeline-viz">
+                        <div class="loading"><div class="spinner"></div><p>Carregando...</p></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p id="footer-text">Auto-refresh a cada 5s | Cluster Monitoring - Timeline Batch Executor</p>
+        </div>
+    </div>
+
+    <script>
+        // Obter timelineId da URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const timelineId = urlParams.get('timelineId');
+
+        if (!timelineId) {
+            alert('timelineId não fornecido na URL');
+            window.location.href = 'timeline-list.html';
+        }
+
+        // State
+        let allSnapshots = [];
+        let currentPhaseFilter = null;
+        let refreshIntervalMs = 5000; // Default: 5 segundos
+        let refreshIntervalId = null;
+        let latestSnapshot = null;
+
+        // Chart instances
+        let requestRateChart = null;
+        let cpuDeploymentChart = null;
+        let memoryDeploymentChart = null;
+        let totalPodsChart = null;
+        let podsDeploymentChart = null;
+        let cpuPodCharts = {};
+        let memoryPodCharts = {};
+
+        // Inicializar
+        document.getElementById('timeline-id').textContent = timelineId;
+        fetchSnapshots();
+        startAutoRefresh();
+
+        // ========== API Calls ==========
+
+        function fetchSnapshots() {
+            const url = currentPhaseFilter !== null
+                ? `/monitoring/cluster/${timelineId}/phase/${currentPhaseFilter}`
+                : `/monitoring/cluster/${timelineId}`;
+
+            fetch(url)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Erro ao buscar snapshots');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    allSnapshots = data;
+                    renderDashboard();
+                })
+                .catch(error => {
+                    console.error('Erro ao buscar snapshots:', error);
+                    showError('Erro ao carregar snapshots do cluster');
+                });
+        }
+
+        function fetchLatestSnapshot() {
+            fetch(`/monitoring/cluster/${timelineId}/current`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Snapshot não encontrado');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    latestSnapshot = data;
+                    renderCurrentMetrics();
+                })
+                .catch(error => {
+                    console.error('Erro ao buscar snapshot atual:', error);
+                });
+        }
+
+        // ========== Rendering Functions ==========
+
+        function renderDashboard() {
+            if (!allSnapshots || allSnapshots.length === 0) {
+                showEmptyState();
+                return;
+            }
+
+            // Update header info
+            document.getElementById('snapshot-count').textContent = allSnapshots.length;
+
+            // Get latest snapshot for current metrics
+            latestSnapshot = allSnapshots[allSnapshots.length - 1];
+            renderCurrentMetrics();
+
+            // Render deployment table (from latest snapshot)
+            renderDeploymentTable();
+
+            // Render pod table (from latest snapshot)
+            renderPodTable();
+
+            // Render timeline
+            renderTimeline();
+
+            // Build phase filter buttons
+            buildPhaseFilters();
+
+            // Show metrics section
+            document.getElementById('current-metrics-section').style.display = 'block';
+
+            // Render charts
+            renderCharts();
+        }
+
+        function renderCurrentMetrics() {
+            if (!latestSnapshot) return;
+
+            const metrics = latestSnapshot.deploymentMetrics || {};
+            const podMetrics = latestSnapshot.podMetrics || {};
+
+            // Calculate totals
+            let totalPods = 0;
+            let readyPods = 0;
+            let totalRestarts = 0;
+            let totalCpu = 0;
+            let totalMemory = 0;
+            let deploymentCount = 0;
+
+            Object.values(metrics).forEach(dep => {
+                totalPods += dep.totalPods || 0;
+                readyPods += dep.readyPods || 0;
+                totalRestarts += dep.restarts || 0;
+                deploymentCount++;
+
+                // Parse CPU (remove 'm' suffix if present)
+                const cpu = dep.avgCpuUsage || '0';
+                totalCpu += parseCpu(cpu);
+
+                // Parse Memory (remove 'Mi' suffix if present)
+                const mem = dep.avgMemoryUsage || '0';
+                totalMemory += parseMemory(mem);
+            });
+
+            document.getElementById('total-pods').textContent = totalPods;
+            document.getElementById('ready-pods').textContent = `${readyPods} prontos`;
+            document.getElementById('total-restarts').textContent = totalRestarts;
+            document.getElementById('avg-restarts').textContent = totalPods > 0 ? (totalRestarts / totalPods).toFixed(1) + ' média/pod' : '0 média/pod';
+
+            const avgCpu = deploymentCount > 0 ? (totalCpu / deploymentCount).toFixed(0) + 'm' : '-';
+            const avgMemory = deploymentCount > 0 ? (totalMemory / deploymentCount).toFixed(0) + 'Mi' : '-';
+
+            document.getElementById('avg-cpu').textContent = avgCpu;
+            document.getElementById('avg-memory').textContent = avgMemory;
+
+            // Request rate
+            const requestRate = latestSnapshot.requestRate || {};
+            const planned = requestRate.plannedRequestsPerMinute || 0;
+            const actual = requestRate.actualRequestsPerMinute || 0;
+            const diff = actual - planned;
+            const diffPercent = planned > 0 ? ((diff / planned) * 100).toFixed(1) : 0;
+
+            document.getElementById('planned-rate').textContent = planned.toFixed(1);
+            document.getElementById('actual-rate').textContent = actual.toFixed(1);
+
+            const diffElement = document.getElementById('rate-diff');
+            if (diff > 0) {
+                diffElement.textContent = `+${diff.toFixed(1)} (+${diffPercent}%)`;
+                diffElement.className = 'rate-diff positive';
+            } else if (diff < 0) {
+                diffElement.textContent = `${diff.toFixed(1)} (${diffPercent}%)`;
+                diffElement.className = 'rate-diff negative';
+            } else {
+                diffElement.textContent = '0 (0%)';
+                diffElement.className = 'rate-diff';
+            }
+
+            // Request by endpoint
+            renderEndpointsTable(requestRate.requestsByEndpoint || {});
+        }
+
+        function renderDeploymentTable() {
+            if (!latestSnapshot || !latestSnapshot.deploymentMetrics) {
+                document.getElementById('deployment-table-body').innerHTML = '<tr><td colspan="7" style="text-align: center; color: #999;">Nenhum dado disponível</td></tr>';
+                return;
+            }
+
+            const metrics = latestSnapshot.deploymentMetrics;
+            const tbody = document.getElementById('deployment-table-body');
+            tbody.innerHTML = '';
+
+            Object.entries(metrics).forEach(([name, dep]) => {
+                const row = document.createElement('tr');
+
+                // HPA info
+                let hpaInfo = '-';
+                if (dep.hpa) {
+                    const hpa = dep.hpa;
+                    hpaInfo = `${hpa.currentReplicas}/${hpa.desiredReplicas} (CPU: ${hpa.currentCPU} / ${hpa.targetCPU})`;
+                }
+
+                // CPU com porcentagem
+                let cpuDisplay = dep.avgCpuUsage || '-';
+                if (dep.cpuUsagePercent) {
+                    cpuDisplay = `${dep.avgCpuUsage} <span style="color: #2196F3; font-weight: bold;">(${dep.cpuUsagePercent})</span>`;
+                }
+
+                // Memória com porcentagem
+                let memoryDisplay = dep.avgMemoryUsage || '-';
+                if (dep.memoryUsagePercent) {
+                    memoryDisplay = `${dep.avgMemoryUsage} <span style="color: #2196F3; font-weight: bold;">(${dep.memoryUsagePercent})</span>`;
+                }
+
+                row.innerHTML = `
+                    <td><strong>${name}</strong></td>
+                    <td>${dep.currentReplicas || 0} / ${dep.desiredReplicas || 0}</td>
+                    <td>${dep.readyPods || 0} / ${dep.totalPods || 0}</td>
+                    <td>${dep.restarts || 0}</td>
+                    <td>${cpuDisplay}</td>
+                    <td>${memoryDisplay}</td>
+                    <td style="font-size: 11px;">${hpaInfo}</td>
+                `;
+
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderPodTable() {
+            if (!latestSnapshot || !latestSnapshot.podMetrics) {
+                document.getElementById('pod-table-body').innerHTML = '<tr><td colspan="7" style="text-align: center; color: #999;">Nenhum dado disponível</td></tr>';
+                return;
+            }
+
+            const podMetrics = latestSnapshot.podMetrics;
+            const tbody = document.getElementById('pod-table-body');
+            tbody.innerHTML = '';
+
+            Object.entries(podMetrics).forEach(([deployment, pods]) => {
+                pods.forEach(pod => {
+                    const row = document.createElement('tr');
+
+                    const statusClass = `status-${pod.status || 'Unknown'}`;
+                    const statusBadge = `<span class="status-badge ${statusClass}">${pod.status || 'Unknown'}</span>`;
+
+                    row.innerHTML = `
+                        <td style="font-size: 11px;">${pod.podName}</td>
+                        <td>${statusBadge}</td>
+                        <td>${pod.cpuUsage || '-'}</td>
+                        <td>${pod.memoryUsage || '-'}</td>
+                        <td>${pod.restartCount || 0}</td>
+                        <td>${pod.age || '-'}</td>
+                        <td style="font-size: 11px;">${pod.nodeName || '-'}</td>
+                    `;
+
+                    tbody.appendChild(row);
+                });
+            });
+        }
+
+        function renderTimeline() {
+            const container = document.getElementById('timeline-container');
+            container.innerHTML = '';
+
+            if (!allSnapshots || allSnapshots.length === 0) {
+                container.innerHTML = '<div class="empty-state">Nenhum snapshot disponível</div>';
+                return;
+            }
+
+            // Reverse to show most recent first
+            const reversed = [...allSnapshots].reverse();
+
+            reversed.forEach(snapshot => {
+                const item = document.createElement('div');
+                item.className = 'timeline-item';
+
+                if (snapshot.phaseIndex !== null && snapshot.phaseIndex !== undefined) {
+                    item.classList.add(`phase-${snapshot.phaseIndex}`);
+                }
+
+                const time = new Date(snapshot.timestamp).toLocaleTimeString();
+                const phaseName = snapshot.phaseName || '-';
+                const phaseIndex = snapshot.phaseIndex !== null ? `Fase ${snapshot.phaseIndex}` : '-';
+                const sequence = snapshot.measurementSequence || 0;
+
+                item.innerHTML = `
+                    <span class="timeline-sequence">#${sequence}</span>
+                    <span class="timeline-time">${time}</span>
+                    <span style="flex: 1; font-size: 12px;"><strong>${phaseIndex}:</strong> ${phaseName}</span>
+                    <span style="font-size: 11px; color: #999;">Pods: ${countTotalPods(snapshot.podMetrics)}</span>
+                `;
+
+                container.appendChild(item);
+            });
+        }
+
+        function renderEndpointsTable(requestsByEndpoint) {
+            const tbody = document.getElementById('endpoints-table-body');
+            tbody.innerHTML = '';
+
+            const entries = Object.entries(requestsByEndpoint);
+
+            if (entries.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="2" style="text-align: center; color: #999;">Nenhum endpoint registrado</td></tr>';
+                return;
+            }
+
+            // Sort by count descending
+            entries.sort((a, b) => b[1] - a[1]);
+
+            entries.forEach(([endpoint, count]) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td style="font-family: monospace; font-size: 11px;">${endpoint}</td>
+                    <td style="text-align: center;"><strong>${count}</strong></td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function buildPhaseFilters() {
+            const container = document.getElementById('phase-buttons-container');
+            container.innerHTML = '';
+
+            if (!allSnapshots || allSnapshots.length === 0) return;
+
+            // Extract unique phases with their names
+            const phasesMap = new Map(); // phaseIndex -> phaseName
+            allSnapshots.forEach(snapshot => {
+                if (snapshot.phaseIndex !== null && snapshot.phaseIndex !== undefined) {
+                    if (!phasesMap.has(snapshot.phaseIndex) && snapshot.phaseName) {
+                        phasesMap.set(snapshot.phaseIndex, snapshot.phaseName);
+                    }
+                }
+            });
+
+            // Sort phases by index
+            const sortedPhases = [...phasesMap.entries()].sort((a, b) => a[0] - b[0]);
+
+            sortedPhases.forEach(([phaseIndex, phaseName]) => {
+                const btn = document.createElement('button');
+                btn.className = 'phase-filter-btn';
+                btn.textContent = phaseName || `Fase ${phaseIndex}`; // Use phaseName if available
+                btn.onclick = () => filterByPhase(phaseIndex);
+                container.appendChild(btn);
+            });
+        }
+
+        // ========== Filter Functions ==========
+
+        function filterByPhase(phaseIndex) {
+            currentPhaseFilter = phaseIndex;
+
+            // Update button states
+            document.querySelectorAll('.phase-filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            if (phaseIndex === null) {
+                // Activate "Todas as Fases" button (first button)
+                const firstBtn = document.querySelector('.phase-filter-btn');
+                if (firstBtn) {
+                    firstBtn.classList.add('active');
+                }
+            } else {
+                // Find the button that corresponds to this phase index
+                // We need to match by the onclick handler's phaseIndex
+                document.querySelectorAll('.phase-filters button').forEach(btn => {
+                    // Check if this button's onclick calls filterByPhase with matching phaseIndex
+                    const btnOnClick = btn.onclick?.toString() || '';
+                    if (btnOnClick.includes(`filterByPhase(${phaseIndex})`)) {
+                        btn.classList.add('active');
+                    }
+                });
+            }
+
+            fetchSnapshots();
+        }
+
+        // ========== Helper Functions ==========
+
+        function parseCpu(cpuStr) {
+            // Remove 'm' suffix and convert to number
+            const match = cpuStr.match(/(\d+)m?/);
+            return match ? parseInt(match[1]) : 0;
+        }
+
+        function parseMemory(memStr) {
+            // Remove 'Mi' suffix and convert to number
+            const match = memStr.match(/(\d+)Mi?/);
+            return match ? parseInt(match[1]) : 0;
+        }
+
+        function countTotalPods(podMetrics) {
+            if (!podMetrics) return 0;
+            let count = 0;
+            Object.values(podMetrics).forEach(pods => {
+                count += pods.length;
+            });
+            return count;
+        }
+
+        function extractDeploymentNames() {
+            // Extract unique deployment names from all snapshots
+            const deploymentSet = new Set();
+            allSnapshots.forEach(s => {
+                if (s.deploymentMetrics) {
+                    Object.keys(s.deploymentMetrics).forEach(name => {
+                        deploymentSet.add(name);
+                    });
+                }
+                if (s.podMetrics) {
+                    Object.keys(s.podMetrics).forEach(name => {
+                        deploymentSet.add(name);
+                    });
+                }
+            });
+            return Array.from(deploymentSet).sort();
+        }
+
+        function showError(message) {
+            alert(message);
+        }
+
+        function showEmptyState() {
+            document.getElementById('deployment-table-body').innerHTML = '<tr><td colspan="7" class="empty-state">Nenhum snapshot coletado ainda</td></tr>';
+            document.getElementById('timeline-container').innerHTML = '<div class="empty-state">Nenhum snapshot disponível</div>';
+        }
+
+        function toggleExpand(id) {
+            const element = document.getElementById(id);
+            element.classList.toggle('open');
+        }
+
+        // ========== Auto-refresh ==========
+
+        function startAutoRefresh() {
+            if (refreshIntervalMs > 0) {
+                refreshIntervalId = setInterval(() => {
+                    fetchSnapshots();
+                }, refreshIntervalMs);
+            }
+        }
+
+        function stopAutoRefresh() {
+            if (refreshIntervalId) {
+                clearInterval(refreshIntervalId);
+                refreshIntervalId = null;
+            }
+        }
+
+        function changeRefreshInterval() {
+            const select = document.getElementById('refresh-interval');
+            refreshIntervalMs = parseInt(select.value);
+
+            stopAutoRefresh();
+
+            if (refreshIntervalMs > 0) {
+                startAutoRefresh();
+                document.getElementById('footer-text').textContent = `Auto-refresh a cada ${refreshIntervalMs / 1000}s | Cluster Monitoring - Timeline Batch Executor`;
+            } else {
+                document.getElementById('footer-text').textContent = 'Auto-refresh desabilitado | Cluster Monitoring - Timeline Batch Executor';
+            }
+        }
+
+        // ========== Chart Rendering Functions ==========
+
+        function renderCharts() {
+            if (!allSnapshots || allSnapshots.length === 0) {
+                return;
+            }
+
+            // Show charts section
+            document.getElementById('charts-section').style.display = 'block';
+
+            // Prepare temporal data from snapshots
+            const timeLabels = allSnapshots.map(s => new Date(s.timestamp).toLocaleTimeString());
+
+            // 1. Request Rate Chart
+            renderRequestRateChart(timeLabels);
+
+            // 2. CPU by Deployment Chart
+            renderCpuDeploymentChart(timeLabels);
+
+            // 3. Memory by Deployment Chart
+            renderMemoryDeploymentChart(timeLabels);
+
+            // 4. Total Pods Chart
+            renderTotalPodsChart(timeLabels);
+
+            // 5. Pods by Deployment Chart
+            renderPodsDeploymentChart(timeLabels);
+
+            // 6. CPU by Pod Charts (per deployment)
+            renderCpuPodCharts(timeLabels);
+
+            // 7. Memory by Pod Charts (per deployment)
+            renderMemoryPodCharts(timeLabels);
+        }
+
+        function renderRequestRateChart(timeLabels) {
+            const data = allSnapshots.map(s => s.requestRate?.actualRequestsPerMinute || 0);
+
+            const ctx = document.getElementById('requestRateChart').getContext('2d');
+
+            if (requestRateChart) {
+                requestRateChart.destroy();
+            }
+
+            requestRateChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'Taxa de Requisições Real (req/min)',
+                        data: data,
+                        borderColor: '#2196F3',
+                        backgroundColor: 'rgba(33, 150, 243, 0.1)',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Requisições/min'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Tempo'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderCpuDeploymentChart(timeLabels) {
+            // Extract deployment names dynamically from snapshots
+            const deployments = extractDeploymentNames();
+
+            const colors = [
+                '#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#F44336', '#00BCD4'
+            ];
+
+            // Detect phase boundaries for vertical lines
+            const phaseTransitions = [];
+            allSnapshots.forEach((snapshot, index) => {
+                if (index > 0 && snapshot.phaseIndex !== allSnapshots[index - 1].phaseIndex) {
+                    phaseTransitions.push({
+                        index: index,
+                        label: snapshot.phaseName || `Fase ${snapshot.phaseIndex}`,
+                        phaseIndex: snapshot.phaseIndex
+                    });
+                }
+            });
+
+            const datasets = deployments.map((dep, index) => {
+                const data = allSnapshots.map(s => {
+                    const metrics = s.deploymentMetrics?.[dep];
+                    if (!metrics || !metrics.avgCpuUsage) return 0;
+                    return parseCpu(metrics.avgCpuUsage);
+                });
+
+                return {
+                    label: dep,
+                    data: data,
+                    borderColor: colors[index],
+                    backgroundColor: colors[index] + '20',
+                    tension: 0.3
+                };
+            });
+
+            const ctx = document.getElementById('cpuDeploymentChart').getContext('2d');
+
+            if (cpuDeploymentChart) {
+                cpuDeploymentChart.destroy();
+            }
+
+            // Create plugin to draw phase boundaries
+            const phaseBoundariesPlugin = {
+                id: 'phaseBoundariesCpuDep',
+                afterDraw: (chart) => {
+                    if (phaseTransitions.length === 0) return;
+
+                    const ctx = chart.ctx;
+                    const chartArea = chart.chartArea;
+                    const xAxis = chart.scales.x;
+
+                    phaseTransitions.forEach(transition => {
+                        const xPosition = xAxis.getPixelForValue(transition.index);
+
+                        // Draw vertical line
+                        ctx.save();
+                        ctx.strokeStyle = '#E91E63';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 5]);
+                        ctx.beginPath();
+                        ctx.moveTo(xPosition, chartArea.top);
+                        ctx.lineTo(xPosition, chartArea.bottom);
+                        ctx.stroke();
+                        ctx.restore();
+
+                        // Draw label
+                        ctx.save();
+                        ctx.fillStyle = '#E91E63';
+                        ctx.font = 'bold 10px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(transition.label, xPosition, chartArea.top - 5);
+                        ctx.restore();
+                    });
+                }
+            };
+
+            cpuDeploymentChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: { size: 10 }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'CPU (millicores)'
+                            }
+                        },
+                        x: {
+                            display: false
+                        }
+                    }
+                },
+                plugins: [phaseBoundariesPlugin]
+            });
+        }
+
+        function renderMemoryDeploymentChart(timeLabels) {
+            // Extract deployment names dynamically from snapshots
+            const deployments = extractDeploymentNames();
+
+            const colors = [
+                '#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#F44336', '#00BCD4'
+            ];
+
+            // Detect phase boundaries for vertical lines
+            const phaseTransitions = [];
+            allSnapshots.forEach((snapshot, index) => {
+                if (index > 0 && snapshot.phaseIndex !== allSnapshots[index - 1].phaseIndex) {
+                    phaseTransitions.push({
+                        index: index,
+                        label: snapshot.phaseName || `Fase ${snapshot.phaseIndex}`,
+                        phaseIndex: snapshot.phaseIndex
+                    });
+                }
+            });
+
+            const datasets = deployments.map((dep, index) => {
+                const data = allSnapshots.map(s => {
+                    const metrics = s.deploymentMetrics?.[dep];
+                    if (!metrics || !metrics.avgMemoryUsage) return 0;
+                    return parseMemory(metrics.avgMemoryUsage);
+                });
+
+                return {
+                    label: dep,
+                    data: data,
+                    borderColor: colors[index],
+                    backgroundColor: colors[index] + '20',
+                    tension: 0.3
+                };
+            });
+
+            const ctx = document.getElementById('memoryDeploymentChart').getContext('2d');
+
+            if (memoryDeploymentChart) {
+                memoryDeploymentChart.destroy();
+            }
+
+            // Create plugin to draw phase boundaries
+            const phaseBoundariesPlugin = {
+                id: 'phaseBoundariesMemDep',
+                afterDraw: (chart) => {
+                    if (phaseTransitions.length === 0) return;
+
+                    const ctx = chart.ctx;
+                    const chartArea = chart.chartArea;
+                    const xAxis = chart.scales.x;
+
+                    phaseTransitions.forEach(transition => {
+                        const xPosition = xAxis.getPixelForValue(transition.index);
+
+                        // Draw vertical line
+                        ctx.save();
+                        ctx.strokeStyle = '#E91E63';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 5]);
+                        ctx.beginPath();
+                        ctx.moveTo(xPosition, chartArea.top);
+                        ctx.lineTo(xPosition, chartArea.bottom);
+                        ctx.stroke();
+                        ctx.restore();
+
+                        // Draw label
+                        ctx.save();
+                        ctx.fillStyle = '#E91E63';
+                        ctx.font = 'bold 10px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(transition.label, xPosition, chartArea.top - 5);
+                        ctx.restore();
+                    });
+                }
+            };
+
+            memoryDeploymentChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: { size: 10 }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Memória (Mi)'
+                            }
+                        },
+                        x: {
+                            display: false
+                        }
+                    }
+                },
+                plugins: [phaseBoundariesPlugin]
+            });
+        }
+
+        function renderTotalPodsChart(timeLabels) {
+            const data = allSnapshots.map(s => {
+                let total = 0;
+                if (s.podMetrics) {
+                    Object.values(s.podMetrics).forEach(pods => {
+                        total += pods.length;
+                    });
+                }
+                return total;
+            });
+
+            // Detect phase boundaries for vertical lines
+            const phaseTransitions = [];
+            allSnapshots.forEach((snapshot, index) => {
+                if (index > 0 && snapshot.phaseIndex !== allSnapshots[index - 1].phaseIndex) {
+                    phaseTransitions.push({
+                        index: index,
+                        label: snapshot.phaseName || `Fase ${snapshot.phaseIndex}`,
+                        phaseIndex: snapshot.phaseIndex
+                    });
+                }
+            });
+
+            const ctx = document.getElementById('totalPodsChart').getContext('2d');
+
+            if (totalPodsChart) {
+                totalPodsChart.destroy();
+            }
+
+            // Create plugin to draw phase boundaries
+            const phaseBoundariesPlugin = {
+                id: 'phaseBoundaries',
+                afterDraw: (chart) => {
+                    if (phaseTransitions.length === 0) return;
+
+                    const ctx = chart.ctx;
+                    const chartArea = chart.chartArea;
+                    const xAxis = chart.scales.x;
+
+                    phaseTransitions.forEach(transition => {
+                        const xPosition = xAxis.getPixelForValue(transition.index);
+
+                        // Draw vertical line
+                        ctx.save();
+                        ctx.strokeStyle = '#E91E63';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 5]);
+                        ctx.beginPath();
+                        ctx.moveTo(xPosition, chartArea.top);
+                        ctx.lineTo(xPosition, chartArea.bottom);
+                        ctx.stroke();
+                        ctx.restore();
+
+                        // Draw label
+                        ctx.save();
+                        ctx.fillStyle = '#E91E63';
+                        ctx.font = 'bold 10px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(transition.label, xPosition, chartArea.top - 5);
+                        ctx.restore();
+                    });
+                }
+            };
+
+            totalPodsChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: 'Total de Pods Ativos',
+                        data: data,
+                        borderColor: '#4CAF50',
+                        backgroundColor: 'rgba(76, 175, 80, 0.1)',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            },
+                            title: {
+                                display: true,
+                                text: 'Número de Pods'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Tempo'
+                            }
+                        }
+                    }
+                },
+                plugins: [phaseBoundariesPlugin]
+            });
+        }
+
+        function renderPodsDeploymentChart(timeLabels) {
+            // Extract deployment names dynamically from snapshots
+            const deployments = extractDeploymentNames();
+
+            const colors = [
+                '#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#F44336', '#00BCD4'
+            ];
+
+            // Detect phase boundaries for vertical lines
+            const phaseTransitions = [];
+            allSnapshots.forEach((snapshot, index) => {
+                if (index > 0 && snapshot.phaseIndex !== allSnapshots[index - 1].phaseIndex) {
+                    phaseTransitions.push({
+                        index: index,
+                        label: snapshot.phaseName || `Fase ${snapshot.phaseIndex}`,
+                        phaseIndex: snapshot.phaseIndex
+                    });
+                }
+            });
+
+            const datasets = deployments.map((dep, index) => {
+                const data = allSnapshots.map(s => {
+                    const pods = s.podMetrics?.[dep];
+                    return pods ? pods.length : 0;
+                });
+
+                return {
+                    label: dep,
+                    data: data,
+                    borderColor: colors[index],
+                    backgroundColor: colors[index] + '20',
+                    tension: 0.3
+                };
+            });
+
+            const ctx = document.getElementById('podsDeploymentChart').getContext('2d');
+
+            if (podsDeploymentChart) {
+                podsDeploymentChart.destroy();
+            }
+
+            // Create plugin to draw phase boundaries
+            const phaseBoundariesPlugin = {
+                id: 'phaseBoundariesDeployment',
+                afterDraw: (chart) => {
+                    if (phaseTransitions.length === 0) return;
+
+                    const ctx = chart.ctx;
+                    const chartArea = chart.chartArea;
+                    const xAxis = chart.scales.x;
+
+                    phaseTransitions.forEach(transition => {
+                        const xPosition = xAxis.getPixelForValue(transition.index);
+
+                        // Draw vertical line
+                        ctx.save();
+                        ctx.strokeStyle = '#E91E63';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([5, 5]);
+                        ctx.beginPath();
+                        ctx.moveTo(xPosition, chartArea.top);
+                        ctx.lineTo(xPosition, chartArea.bottom);
+                        ctx.stroke();
+                        ctx.restore();
+
+                        // Draw label
+                        ctx.save();
+                        ctx.fillStyle = '#E91E63';
+                        ctx.font = 'bold 10px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(transition.label, xPosition, chartArea.top - 5);
+                        ctx.restore();
+                    });
+                }
+            };
+
+            podsDeploymentChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: { size: 10 }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            },
+                            title: {
+                                display: true,
+                                text: 'Número de Pods'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Tempo'
+                            }
+                        }
+                    }
+                },
+                plugins: [phaseBoundariesPlugin]
+            });
+        }
+
+        function renderCpuPodCharts(timeLabels) {
+            const container = document.getElementById('cpu-pod-charts-container');
+            container.innerHTML = '';
+
+            // Extract deployment names dynamically from snapshots
+            const deployments = extractDeploymentNames();
+
+            // Detect phase boundaries for vertical lines (shared across all pod charts)
+            const phaseTransitions = [];
+            allSnapshots.forEach((snapshot, index) => {
+                if (index > 0 && snapshot.phaseIndex !== allSnapshots[index - 1].phaseIndex) {
+                    phaseTransitions.push({
+                        index: index,
+                        label: snapshot.phaseName || `Fase ${snapshot.phaseIndex}`,
+                        phaseIndex: snapshot.phaseIndex
+                    });
+                }
+            });
+
+            deployments.forEach(deployment => {
+                // Extract all unique pod names for this deployment across all snapshots
+                const podNames = new Set();
+                allSnapshots.forEach(s => {
+                    if (s.podMetrics && s.podMetrics[deployment]) {
+                        s.podMetrics[deployment].forEach(pod => {
+                            podNames.add(pod.podName);
+                        });
+                    }
+                });
+
+                if (podNames.size === 0) return;
+
+                // Create chart card
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'chart-card';
+                cardDiv.style.marginBottom = '20px';
+
+                const title = document.createElement('h3');
+                title.textContent = deployment + ' - CPU por Pod';
+                title.style.fontSize = '14px';
+                cardDiv.appendChild(title);
+
+                const canvasDiv = document.createElement('div');
+                canvasDiv.className = 'chart-container';
+                canvasDiv.style.height = '250px';
+
+                const canvas = document.createElement('canvas');
+                canvas.id = 'cpu-pod-' + deployment;
+                canvasDiv.appendChild(canvas);
+                cardDiv.appendChild(canvasDiv);
+
+                container.appendChild(cardDiv);
+
+                // Prepare datasets for each pod
+                const colors = generateColors(podNames.size);
+                let colorIndex = 0;
+
+                const datasets = Array.from(podNames).map(podName => {
+                    const data = allSnapshots.map(s => {
+                        if (s.podMetrics && s.podMetrics[deployment]) {
+                            const pod = s.podMetrics[deployment].find(p => p.podName === podName);
+                            if (pod && pod.cpuUsage) {
+                                return parseCpu(pod.cpuUsage);
+                            }
+                        }
+                        return null;
+                    });
+
+                    return {
+                        label: podName,
+                        data: data,
+                        borderColor: colors[colorIndex],
+                        backgroundColor: colors[colorIndex] + '20',
+                        tension: 0.3,
+                        spanGaps: true
+                    };
+                    colorIndex++;
+                });
+
+                // Create plugin to draw phase boundaries
+                const phaseBoundariesPlugin = {
+                    id: 'phaseBoundariesCpuPod_' + deployment,
+                    afterDraw: (chart) => {
+                        if (phaseTransitions.length === 0) return;
+
+                        const ctx = chart.ctx;
+                        const chartArea = chart.chartArea;
+                        const xAxis = chart.scales.x;
+
+                        phaseTransitions.forEach(transition => {
+                            const xPosition = xAxis.getPixelForValue(transition.index);
+
+                            // Draw vertical line
+                            ctx.save();
+                            ctx.strokeStyle = '#E91E63';
+                            ctx.lineWidth = 2;
+                            ctx.setLineDash([5, 5]);
+                            ctx.beginPath();
+                            ctx.moveTo(xPosition, chartArea.top);
+                            ctx.lineTo(xPosition, chartArea.bottom);
+                            ctx.stroke();
+                            ctx.restore();
+
+                            // Draw label
+                            ctx.save();
+                            ctx.fillStyle = '#E91E63';
+                            ctx.font = 'bold 10px Arial';
+                            ctx.textAlign = 'center';
+                            ctx.fillText(transition.label, xPosition, chartArea.top - 5);
+                            ctx.restore();
+                        });
+                    }
+                };
+
+                // Create chart
+                const ctx = canvas.getContext('2d');
+                const chart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: timeLabels,
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: {
+                                    font: { size: 9 }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'CPU (millicores)'
+                                }
+                            },
+                            x: {
+                                display: false
+                            }
+                        }
+                    },
+                    plugins: [phaseBoundariesPlugin]
+                });
+
+                cpuPodCharts[deployment] = chart;
+            });
+        }
+
+        function renderMemoryPodCharts(timeLabels) {
+            const container = document.getElementById('memory-pod-charts-container');
+            container.innerHTML = '';
+
+            // Extract deployment names dynamically from snapshots
+            const deployments = extractDeploymentNames();
+
+            // Detect phase boundaries for vertical lines (shared across all pod charts)
+            const phaseTransitions = [];
+            allSnapshots.forEach((snapshot, index) => {
+                if (index > 0 && snapshot.phaseIndex !== allSnapshots[index - 1].phaseIndex) {
+                    phaseTransitions.push({
+                        index: index,
+                        label: snapshot.phaseName || `Fase ${snapshot.phaseIndex}`,
+                        phaseIndex: snapshot.phaseIndex
+                    });
+                }
+            });
+
+            deployments.forEach(deployment => {
+                // Extract all unique pod names for this deployment across all snapshots
+                const podNames = new Set();
+                allSnapshots.forEach(s => {
+                    if (s.podMetrics && s.podMetrics[deployment]) {
+                        s.podMetrics[deployment].forEach(pod => {
+                            podNames.add(pod.podName);
+                        });
+                    }
+                });
+
+                if (podNames.size === 0) return;
+
+                // Create chart card
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'chart-card';
+                cardDiv.style.marginBottom = '20px';
+
+                const title = document.createElement('h3');
+                title.textContent = deployment + ' - Memória por Pod';
+                title.style.fontSize = '14px';
+                cardDiv.appendChild(title);
+
+                const canvasDiv = document.createElement('div');
+                canvasDiv.className = 'chart-container';
+                canvasDiv.style.height = '250px';
+
+                const canvas = document.createElement('canvas');
+                canvas.id = 'memory-pod-' + deployment;
+                canvasDiv.appendChild(canvas);
+                cardDiv.appendChild(canvasDiv);
+
+                container.appendChild(cardDiv);
+
+                // Prepare datasets for each pod
+                const colors = generateColors(podNames.size);
+                let colorIndex = 0;
+
+                const datasets = Array.from(podNames).map(podName => {
+                    const data = allSnapshots.map(s => {
+                        if (s.podMetrics && s.podMetrics[deployment]) {
+                            const pod = s.podMetrics[deployment].find(p => p.podName === podName);
+                            if (pod && pod.memoryUsage) {
+                                return parseMemory(pod.memoryUsage);
+                            }
+                        }
+                        return null;
+                    });
+
+                    return {
+                        label: podName,
+                        data: data,
+                        borderColor: colors[colorIndex],
+                        backgroundColor: colors[colorIndex] + '20',
+                        tension: 0.3,
+                        spanGaps: true
+                    };
+                    colorIndex++;
+                });
+
+                // Create plugin to draw phase boundaries
+                const phaseBoundariesPlugin = {
+                    id: 'phaseBoundariesMemPod_' + deployment,
+                    afterDraw: (chart) => {
+                        if (phaseTransitions.length === 0) return;
+
+                        const ctx = chart.ctx;
+                        const chartArea = chart.chartArea;
+                        const xAxis = chart.scales.x;
+
+                        phaseTransitions.forEach(transition => {
+                            const xPosition = xAxis.getPixelForValue(transition.index);
+
+                            // Draw vertical line
+                            ctx.save();
+                            ctx.strokeStyle = '#E91E63';
+                            ctx.lineWidth = 2;
+                            ctx.setLineDash([5, 5]);
+                            ctx.beginPath();
+                            ctx.moveTo(xPosition, chartArea.top);
+                            ctx.lineTo(xPosition, chartArea.bottom);
+                            ctx.stroke();
+                            ctx.restore();
+
+                            // Draw label
+                            ctx.save();
+                            ctx.fillStyle = '#E91E63';
+                            ctx.font = 'bold 10px Arial';
+                            ctx.textAlign = 'center';
+                            ctx.fillText(transition.label, xPosition, chartArea.top - 5);
+                            ctx.restore();
+                        });
+                    }
+                };
+
+                // Create chart
+                const ctx = canvas.getContext('2d');
+                const chart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: timeLabels,
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: {
+                                    font: { size: 9 }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Memória (Mi)'
+                                }
+                            },
+                            x: {
+                                display: false
+                            }
+                        }
+                    },
+                    plugins: [phaseBoundariesPlugin]
+                });
+
+                memoryPodCharts[deployment] = chart;
+            });
+        }
+
+        function generateColors(count) {
+            const baseColors = [
+                '#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#F44336',
+                '#00BCD4', '#FFEB3B', '#795548', '#E91E63', '#3F51B5'
+            ];
+
+            const colors = [];
+            for (let i = 0; i < count; i++) {
+                colors.push(baseColors[i % baseColors.length]);
+            }
+            return colors;
+        }
+    </script>
+</body>
+</html>

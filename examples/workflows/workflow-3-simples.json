@@ -1,0 +1,20 @@
+{
+  "workflowName": "apenas-solicitacao",
+  "description": "Apenas solicitação de atendimento (1 agregado)",
+  "tenantId": "9d77f828-5e8c-4807-b554-5a29e85fc37f",
+  "config": {
+    "stopOnError": true,
+    "delayBetweenCommands": 0,
+    "aggregateCount": 1,
+    "parallelExecution": false,
+    "collectMetrics": true
+  },
+  "steps": [
+    {
+      "stepId": 1,
+      "commandName": "solicitar",
+      "virtualIdRef": "atd_simples",
+      "mode": "auto"
+    }
+  ]
+}

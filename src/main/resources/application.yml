@@ -1,0 +1,125 @@
+server:
+  port: 8060
+
+spring:
+  application:
+    name: exp-robot
+  devtools:
+    restart:
+      enabled: false
+  jackson:
+    serialization:
+      indent-output: true
+  data.redis:
+    host: localhost
+#    port: 6379
+    port: 6381
+    timeout: 5000ms
+    lettuce:
+      pool:
+        max-active: 10
+        max-idle: 5
+        min-idle: 2
+  datasource:
+    url: jdbc:h2:file:${DATA_DIR:./data}/metrics-db;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    root: WARN
+    com.yc.robot: WARN
+    org.springframework.data.redis: WARN
+    io.lettuce: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
+  file:
+    name: /tmp/exp-robot.log
+    max-size: 50MB
+    max-history: 5
+    total-size-cap: 200MB
+
+# Management Security Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+robot:
+  persistence-crs:
+    base-url: http://localhost:8052
+    timeout: 10000
+  persistence-q:
+    base-url: http://localhost:8055
+    timeout: 10000
+  maestro:
+    base-url: http://localhost:8035
+    timeout: 10000
+    polling:
+      initial-delay-ms: 220
+      max-delay-ms: 2000
+      backoff-multiplier: 2.0
+      max-attempts: 20
+      commands:
+        finalizar:
+          initial-delay-ms: 300
+          max-attempts: 20
+        solicitar:
+          initial-delay-ms: 300
+          max-attempts: 20
+  auth:
+    base-url: http://localhost:8010
+    token: ${UA_TOKEN:default-token-change-me}
+    forger-credential: 42f61455-2313-4af3-9513-4ea11545fe6d
+    timeout: 10000
+  ecom-atendimento:
+    base-url: http://localhost:8080
+    timeout: 10000
+    enabled: false
+  ecom-atendimento-projection:
+    base-url: http://localhost:8082
+    timeout: 10000
+    enabled: false
+  ecom-suporte:
+    base-url: http://localhost:8083
+    timeout: 10000
+  data-dir: ${DATA_DIR:./data}
+  consistency:
+    enabled: true
+    max-retries: 30
+    initial-delay-ms: 100
+    max-delay-ms: 5000
+    backoff-multiplier: 2.0
+    timeout-ms: 300000
+    compare-fields:
+      - status
+      - aggregateid
+  cluster-monitoring:
+    enabled: true
+    measurement-interval-seconds: 5
+    kubectl-path: /home/julio/bin/kubectl
+#    namespace: ecom-platform
+#    deployments: ecom-atendimento-deployment,ecom-atendimento-projection-deployment,ecom-suporte-deployment,ecom-cache-deployment,ecom-maestro-deployment,ecom-br-service-deployment
+    namespace: yc-platform
+    deployments: yc-br-service-deployment,yc-cache-deployment,yc-es-n-deployment,yc-maestro-deployment,yc-persistence-crs-deployment,yc-persistence-q-deployment
+    export-dir: ${DATA_DIR:./data}/cluster-metrics
+  export:
+    enabled: true
+    base-dir: ${DATA_DIR:./results}

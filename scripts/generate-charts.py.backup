@@ -1,0 +1,647 @@
+#!/usr/bin/env python3
+"""
+Script para gerar gráficos a partir dos dados CSV de timeline executions.
+
+Usage:
+    python3 scripts/generate-charts.py <timelineId>
+    python3 scripts/generate-charts.py b3cc86d7-405b-4147-8e1d-21b419da37ae
+
+Output:
+    results/<timelineId>/charts/*.png
+"""
+
+import sys
+import os
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+import seaborn as sns
+from pathlib import Path
+from datetime import datetime
+import numpy as np
+import warnings
+
+warnings.filterwarnings('ignore')
+
+# Configurar estilo
+sns.set_theme(style="whitegrid")
+plt.rcParams['figure.figsize'] = (12, 6)
+plt.rcParams['font.size'] = 10
+
+class TimelineChartGenerator:
+    def __init__(self, timeline_id):
+        self.timeline_id = timeline_id
+        self.base_dir = Path(f"results/{timeline_id}")
+        self.charts_dir = self.base_dir / "charts"
+        self.http_metrics_dir = self.base_dir / "http-metrics"
+        self.cluster_metrics_dir = self.base_dir / "cluster-metrics"
+
+        # Criar diretório de charts
+        self.charts_dir.mkdir(exist_ok=True)
+
+        print(f"📊 Gerando gráficos para timeline: {timeline_id}")
+        print(f"📁 Diretório base: {self.base_dir}")
+        print(f"💾 Gráficos serão salvos em: {self.charts_dir}")
+        print()
+
+    def generate_all(self):
+        """Gera todos os gráficos disponíveis"""
+        print("=" * 60)
+        print("GERANDO GRÁFICOS")
+        print("=" * 60)
+
+        # Cluster Metrics
+        if self.cluster_metrics_dir.exists():
+            print("\n🔷 CLUSTER METRICS")
+            self.generate_cluster_charts()
+
+        # HTTP Metrics
+        if self.http_metrics_dir.exists():
+            print("\n🔷 HTTP METRICS")
+            self.generate_http_charts()
+
+        print("\n" + "=" * 60)
+        print(f"✅ Gráficos salvos em: {self.charts_dir}")
+        print("=" * 60)
+
+    # ============================================================
+    # CLUSTER METRICS CHARTS
+    # ============================================================
+
+    def generate_cluster_charts(self):
+        """Gera gráficos de métricas de cluster"""
+
+        # Encontrar arquivos CSV
+        deployment_csv = list(self.cluster_metrics_dir.glob("*deployment-metrics.csv"))
+        pod_csv = list(self.cluster_metrics_dir.glob("*pod-metrics.csv"))
+        request_rate_csv = list(self.cluster_metrics_dir.glob("*request-rate.csv"))
+
+        if deployment_csv:
+            print(f"  📄 Lendo: {deployment_csv[0].name}")
+            df_deploy = pd.read_csv(deployment_csv[0])
+            df_deploy['timestamp'] = pd.to_datetime(df_deploy['timestamp'])
+
+            self._plot_cpu_by_deployment(df_deploy)
+            self._plot_memory_by_deployment(df_deploy)
+            self._plot_pods_by_deployment(df_deploy)
+            self._plot_hpa_metrics(df_deploy)
+
+        if pod_csv:
+            print(f"  📄 Lendo: {pod_csv[0].name}")
+            df_pods = pd.read_csv(pod_csv[0])
+            df_pods['timestamp'] = pd.to_datetime(df_pods['timestamp'])
+
+            self._plot_total_pods_timeline(df_pods)
+            self._plot_pod_restarts(df_pods)
+
+        if request_rate_csv:
+            print(f"  📄 Lendo: {request_rate_csv[0].name}")
+            try:
+                df_rate = pd.read_csv(request_rate_csv[0], on_bad_lines='skip')
+                df_rate['timestamp'] = pd.to_datetime(df_rate['timestamp'], errors='coerce')
+                df_rate = df_rate.dropna(subset=['timestamp'])
+
+                if len(df_rate) > 0:
+                    self._plot_request_rate(df_rate)
+                else:
+                    print("    ⊘ Nenhum dado válido em request-rate")
+            except Exception as e:
+                print(f"    ⚠ Erro ao processar request-rate: {e}")
+
+    def _plot_cpu_by_deployment(self, df):
+        """Gráfico de CPU por deployment ao longo do tempo"""
+        fig, ax = plt.subplots(figsize=(14, 6))
+
+        deployments = df['deployment'].unique()
+        colors = plt.cm.tab10(np.linspace(0, 1, len(deployments)))
+
+        for i, deployment in enumerate(deployments):
+            df_dep = df[df['deployment'] == deployment]
+
+            # Converter CPU (remover 'm' e converter para int)
+            cpu_values = df_dep['avgCpuUsage'].str.replace('m', '').astype(float)
+
+            ax.plot(df_dep['timestamp'], cpu_values,
+                   label=deployment, color=colors[i], marker='o', markersize=3)
+
+        # Marcar transições de fase
+        self._add_phase_transitions(ax, df)
+
+        ax.set_xlabel('Tempo')
+        ax.set_ylabel('CPU (millicores)')
+        ax.set_title('CPU por Deployment ao Longo do Tempo')
+        ax.legend(loc='upper left', fontsize=8)
+        ax.grid(True, alpha=0.3)
+
+        # Formatar eixo X
+        ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
+        plt.xticks(rotation=45, ha='right')
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / 'cluster_cpu_by_deployment.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print("    ✓ cluster_cpu_by_deployment.png")
+
+    def _plot_memory_by_deployment(self, df):
+        """Gráfico de Memória por deployment ao longo do tempo"""
+        fig, ax = plt.subplots(figsize=(14, 6))
+
+        deployments = df['deployment'].unique()
+        colors = plt.cm.tab10(np.linspace(0, 1, len(deployments)))
+
+        for i, deployment in enumerate(deployments):
+            df_dep = df[df['deployment'] == deployment]
+
+            # Converter Memory (remover 'Mi' e converter para int)
+            mem_values = df_dep['avgMemoryUsage'].str.replace('Mi', '').astype(float)
+
+            ax.plot(df_dep['timestamp'], mem_values,
+                   label=deployment, color=colors[i], marker='o', markersize=3)
+
+        # Marcar transições de fase
+        self._add_phase_transitions(ax, df)
+
+        ax.set_xlabel('Tempo')
+        ax.set_ylabel('Memória (Mi)')
+        ax.set_title('Memória por Deployment ao Longo do Tempo')
+        ax.legend(loc='upper left', fontsize=8)
+        ax.grid(True, alpha=0.3)
+
+        # Formatar eixo X
+        ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
+        plt.xticks(rotation=45, ha='right')
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / 'cluster_memory_by_deployment.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print("    ✓ cluster_memory_by_deployment.png")
+
+    def _plot_pods_by_deployment(self, df):
+        """Gráfico de número de pods por deployment"""
+        fig, ax = plt.subplots(figsize=(14, 6))
+
+        deployments = df['deployment'].unique()
+        colors = plt.cm.tab10(np.linspace(0, 1, len(deployments)))
+
+        for i, deployment in enumerate(deployments):
+            df_dep = df[df['deployment'] == deployment]
+
+            ax.plot(df_dep['timestamp'], df_dep['currentReplicas'],
+                   label=deployment, color=colors[i], marker='o', markersize=4)
+
+        # Marcar transições de fase
+        self._add_phase_transitions(ax, df)
+
+        ax.set_xlabel('Tempo')
+        ax.set_ylabel('Número de Pods')
+        ax.set_title('Pods por Deployment ao Longo do Tempo (Current Replicas)')
+        ax.legend(loc='upper left', fontsize=8)
+        ax.grid(True, alpha=0.3)
+
+        # Formatar eixo X
+        ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
+        plt.xticks(rotation=45, ha='right')
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / 'cluster_pods_by_deployment.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print("    ✓ cluster_pods_by_deployment.png")
+
+    def _plot_hpa_metrics(self, df):
+        """Gráfico de métricas HPA (Horizontal Pod Autoscaler)"""
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(14, 10))
+
+        deployments = df['deployment'].unique()
+        colors = plt.cm.tab10(np.linspace(0, 1, len(deployments)))
+
+        # HPA CPU Usage vs Target
+        for i, deployment in enumerate(deployments):
+            df_dep = df[df['deployment'] == deployment]
+
+            if 'hpaCurrentCPU' in df_dep.columns and not df_dep['hpaCurrentCPU'].isna().all():
+                cpu_current = df_dep['hpaCurrentCPU'].str.replace('%', '').astype(float)
+                cpu_target = df_dep['hpaTargetCPU'].str.replace('%', '').astype(float)
+
+                ax1.plot(df_dep['timestamp'], cpu_current,
+                        label=f'{deployment} (atual)', color=colors[i], marker='o', markersize=3)
+                ax1.plot(df_dep['timestamp'], cpu_target,
+                        label=f'{deployment} (target)', color=colors[i], linestyle='--', alpha=0.5)
+
+        ax1.set_xlabel('Tempo')
+        ax1.set_ylabel('CPU (%)')
+        ax1.set_title('HPA - CPU Atual vs Target por Deployment')
+        ax1.legend(loc='upper left', fontsize=7, ncol=2)
+        ax1.grid(True, alpha=0.3)
+        ax1.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
+        plt.setp(ax1.xaxis.get_majorticklabels(), rotation=45, ha='right')
+
+        # HPA Replicas
+        for i, deployment in enumerate(deployments):
+            df_dep = df[df['deployment'] == deployment]
+
+            if 'hpaCurrentReplicas' in df_dep.columns and not df_dep['hpaCurrentReplicas'].isna().all():
+                ax2.plot(df_dep['timestamp'], df_dep['hpaCurrentReplicas'],
+                        label=f'{deployment} (atual)', color=colors[i], marker='o', markersize=3)
+                ax2.plot(df_dep['timestamp'], df_dep['hpaDesiredReplicas'],
+                        label=f'{deployment} (desired)', color=colors[i], linestyle='--', alpha=0.5)
+
+        ax2.set_xlabel('Tempo')
+        ax2.set_ylabel('Número de Replicas')
+        ax2.set_title('HPA - Replicas Atuais vs Desired por Deployment')
+        ax2.legend(loc='upper left', fontsize=7, ncol=2)
+        ax2.grid(True, alpha=0.3)
+        ax2.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
+        plt.setp(ax2.xaxis.get_majorticklabels(), rotation=45, ha='right')
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / 'cluster_hpa_metrics.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print("    ✓ cluster_hpa_metrics.png")
+
+    def _plot_total_pods_timeline(self, df):
+        """Gráfico de total de pods ao longo do tempo"""
+        fig, ax = plt.subplots(figsize=(14, 6))
+
+        # Agrupar por timestamp e contar pods
+        pods_per_time = df.groupby('timestamp').size()
+
+        ax.plot(pods_per_time.index, pods_per_time.values,
+               color='#4CAF50', marker='o', markersize=4, linewidth=2)
+        ax.fill_between(pods_per_time.index, pods_per_time.values, alpha=0.3, color='#4CAF50')
+
+        # Marcar transições de fase
+        if 'phaseIndex' in df.columns:
+            self._add_phase_transitions(ax, df)
+
+        ax.set_xlabel('Tempo')
+        ax.set_ylabel('Total de Pods')
+        ax.set_title('Total de Pods Ativos ao Longo do Tempo')
+        ax.grid(True, alpha=0.3)
+
+        # Formatar eixo X
+        ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
+        plt.xticks(rotation=45, ha='right')
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / 'cluster_total_pods.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print("    ✓ cluster_total_pods.png")
+
+    def _plot_pod_restarts(self, df):
+        """Gráfico de restarts de pods"""
+        fig, ax = plt.subplots(figsize=(14, 6))
+
+        # Pegar último snapshot de cada pod
+        df_latest = df.sort_values('timestamp').groupby('podName').last()
+
+        # Filtrar apenas pods com restarts > 0
+        df_restarts = df_latest[df_latest['restartCount'] > 0].sort_values('restartCount', ascending=False)
+
+        if len(df_restarts) > 0:
+            # Limitar a 20 pods com mais restarts
+            df_restarts = df_restarts.head(20)
+
+            colors = ['#F44336' if x >= 5 else '#FF9800' if x >= 2 else '#4CAF50'
+                     for x in df_restarts['restartCount']]
+
+            ax.barh(range(len(df_restarts)), df_restarts['restartCount'], color=colors)
+            ax.set_yticks(range(len(df_restarts)))
+            ax.set_yticklabels(df_restarts.index, fontsize=8)
+            ax.set_xlabel('Número de Restarts')
+            ax.set_title('Pods com Restarts (Top 20)')
+            ax.grid(True, alpha=0.3, axis='x')
+
+            plt.tight_layout()
+            plt.savefig(self.charts_dir / 'cluster_pod_restarts.png', dpi=150, bbox_inches='tight')
+            plt.close()
+            print("    ✓ cluster_pod_restarts.png")
+        else:
+            print("    ⊘ Nenhum pod com restarts")
+
+    def _plot_request_rate(self, df):
+        """Gráfico de taxa de requisições"""
+        fig, ax = plt.subplots(figsize=(14, 6))
+
+        # Plot taxa de requisições real
+        if 'actualRequestsPerMinute' in df.columns:
+            ax.plot(df['timestamp'], df['actualRequestsPerMinute'],
+                   label='Taxa Real (req/min)', color='#2196F3', marker='o', markersize=3, linewidth=2)
+            ax.fill_between(df['timestamp'], df['actualRequestsPerMinute'], alpha=0.2, color='#2196F3')
+
+        # Plot taxa planejada (se existir)
+        if 'plannedRequestsPerMinute' in df.columns:
+            ax.plot(df['timestamp'], df['plannedRequestsPerMinute'],
+                   label='Taxa Planejada (req/min)', color='#FF9800', linestyle='--', linewidth=2)
+
+        # Marcar transições de fase
+        if 'phaseIndex' in df.columns:
+            self._add_phase_transitions(ax, df)
+
+        ax.set_xlabel('Tempo')
+        ax.set_ylabel('Requisições por Minuto')
+        ax.set_title('Taxa de Requisições ao Longo do Tempo')
+        ax.legend(loc='upper left')
+        ax.grid(True, alpha=0.3)
+
+        # Formatar eixo X
+        ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M:%S'))
+        plt.xticks(rotation=45, ha='right')
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / 'cluster_request_rate.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print("    ✓ cluster_request_rate.png")
+
+    def _add_phase_transitions(self, ax, df):
+        """Adiciona linhas verticais marcando transições de fase"""
+        if 'phaseIndex' not in df.columns:
+            return
+
+        # Detectar transições de fase
+        phase_changes = df[df['phaseIndex'].diff() != 0]
+
+        for idx, row in phase_changes.iterrows():
+            if pd.notna(row['phaseIndex']):
+                ax.axvline(x=row['timestamp'], color='#E91E63', linestyle='--',
+                          alpha=0.7, linewidth=2)
+
+                # Adicionar label da fase
+                if 'phaseName' in row and pd.notna(row['phaseName']):
+                    label = row['phaseName']
+                else:
+                    label = f"Fase {int(row['phaseIndex'])}"
+
+                ax.text(row['timestamp'], ax.get_ylim()[1] * 0.95, label,
+                       rotation=90, verticalalignment='top', fontsize=8,
+                       color='#E91E63', fontweight='bold')
+
+    # ============================================================
+    # HTTP METRICS CHARTS
+    # ============================================================
+
+    def generate_http_charts(self):
+        """Gera gráficos de métricas HTTP"""
+
+        # Processar cada arquivo de métricas HTTP
+        for csv_file in self.http_metrics_dir.glob("*.csv"):
+            service_name = csv_file.stem.replace('-http-metrics', '').replace('-http-requests', '')
+            print(f"  📄 {service_name}: {csv_file.name}")
+
+            df = pd.read_csv(csv_file)
+
+            # Converter timestamp
+            timestamp_col = None
+            if 'timestamp' in df.columns:
+                timestamp_col = 'timestamp'
+            elif 'request_time' in df.columns:
+                timestamp_col = 'request_time'
+            elif 'requestTime' in df.columns:
+                timestamp_col = 'requestTime'
+
+            if timestamp_col:
+                df[timestamp_col] = pd.to_datetime(df[timestamp_col])
+
+            # Gerar gráficos específicos
+            self._plot_http_status_distribution(df, service_name)
+            self._plot_http_success_vs_error(df, service_name)
+            self._plot_http_latency_timeline(df, service_name, timestamp_col)
+            self._plot_http_size_metrics(df, service_name, timestamp_col)
+
+            # Gráficos específicos por serviço
+            if service_name == 'maestro':
+                self._plot_maestro_exception_types(df, service_name)
+
+            print()
+
+    def _plot_http_status_distribution(self, df, service_name):
+        """Distribuição de Status HTTP"""
+        status_col = self._find_column(df, ['httpStatus', 'http_status_code', 'status'])
+
+        if status_col is None:
+            return
+
+        fig, ax = plt.subplots(figsize=(10, 6))
+
+        # Contar status codes
+        status_counts = df[status_col].value_counts().sort_index()
+
+        # Cores por faixa de status
+        colors = []
+        for status in status_counts.index:
+            if status >= 200 and status < 300:
+                colors.append('#4CAF50')
+            elif status >= 400 and status < 500:
+                colors.append('#FF9800')
+            elif status >= 500:
+                colors.append('#F44336')
+            else:
+                colors.append('#9E9E9E')
+
+        ax.bar(status_counts.index.astype(str), status_counts.values, color=colors, edgecolor='black')
+        ax.set_xlabel('Status HTTP')
+        ax.set_ylabel('Quantidade')
+        ax.set_title(f'{service_name.upper()} - Distribuição de Status HTTP')
+        ax.grid(True, alpha=0.3, axis='y')
+
+        # Adicionar valores no topo das barras
+        for i, (status, count) in enumerate(status_counts.items()):
+            ax.text(i, count, str(count), ha='center', va='bottom', fontsize=9, fontweight='bold')
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / f'{service_name}_status_distribution.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print(f"    ✓ {service_name}_status_distribution.png")
+
+    def _plot_http_success_vs_error(self, df, service_name):
+        """Gráfico de pizza: Sucesso vs Erro"""
+        success_col = self._find_column(df, ['success', 'result_type'])
+        status_col = self._find_column(df, ['httpStatus', 'http_status_code', 'status'])
+
+        if success_col:
+            # Usar coluna success diretamente
+            success_count = df[success_col].sum() if df[success_col].dtype == bool else \
+                           (df[success_col] == True).sum() if df[success_col].dtype == object else 0
+            error_count = len(df) - success_count
+        elif status_col:
+            # Inferir de status codes
+            success_count = ((df[status_col] >= 200) & (df[status_col] < 300)).sum()
+            error_count = len(df) - success_count
+        else:
+            return
+
+        fig, ax = plt.subplots(figsize=(8, 8))
+
+        sizes = [success_count, error_count]
+        labels = [f'Sucesso (2xx)\n{success_count}', f'Erro (4xx/5xx)\n{error_count}']
+        colors = ['#4CAF50', '#F44336']
+        explode = (0.05, 0)
+
+        ax.pie(sizes, explode=explode, labels=labels, colors=colors, autopct='%1.1f%%',
+              shadow=True, startangle=90, textprops={'fontsize': 12, 'fontweight': 'bold'})
+        ax.set_title(f'{service_name.upper()} - Sucesso vs Erro', fontsize=14, fontweight='bold')
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / f'{service_name}_success_vs_error.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print(f"    ✓ {service_name}_success_vs_error.png")
+
+    def _plot_http_latency_timeline(self, df, service_name, timestamp_col):
+        """Latência ao longo do tempo"""
+        if timestamp_col is None:
+            return
+
+        duration_col = self._find_column(df, ['durationMs', 'duration_ms'])
+
+        if duration_col is None:
+            return
+
+        fig, ax = plt.subplots(figsize=(14, 6))
+
+        # Ordenar por timestamp
+        df_sorted = df.sort_values(timestamp_col)
+
+        # Cores por status
+        status_col = self._find_column(df, ['httpStatus', 'http_status_code', 'status'])
+        if status_col:
+            colors = df_sorted[status_col].apply(lambda x:
+                '#4CAF50' if 200 <= x < 300 else
+                '#FF9800' if 400 <= x < 500 else
+                '#F44336' if x >= 500 else '#9E9E9E')
+        else:
+            colors = '#2196F3'
+
+        # Plot scatter
+        ax.scatter(range(len(df_sorted)), df_sorted[duration_col],
+                  c=colors, alpha=0.6, s=20, edgecolors='black', linewidths=0.5)
+
+        # Adicionar linha de tendência (EWMA)
+        ewma = df_sorted[duration_col].ewm(alpha=0.2).mean()
+        ax.plot(range(len(df_sorted)), ewma,
+               color='#FF5722', linewidth=2, label='EWMA (α=0.2)')
+
+        ax.set_xlabel('Sequência de Requisições')
+        ax.set_ylabel('Latência (ms)')
+        ax.set_title(f'{service_name.upper()} - Latência ao Longo do Tempo')
+        ax.legend()
+        ax.grid(True, alpha=0.3)
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / f'{service_name}_latency_timeline.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print(f"    ✓ {service_name}_latency_timeline.png")
+
+    def _plot_http_size_metrics(self, df, service_name, timestamp_col):
+        """Tamanho de Requisição e Resposta"""
+        if timestamp_col is None:
+            return
+
+        req_size_col = self._find_column(df, ['requestSizeBytes', 'request_size_bytes'])
+        resp_size_col = self._find_column(df, ['responseSizeBytes', 'response_size_bytes'])
+
+        if req_size_col is None or resp_size_col is None:
+            return
+
+        fig, ax = plt.subplots(figsize=(14, 6))
+
+        # Ordenar por timestamp
+        df_sorted = df.sort_values(timestamp_col)
+
+        # Plot request size
+        ax.plot(range(len(df_sorted)), df_sorted[req_size_col],
+               label='Request (bytes)', color='#2196F3', alpha=0.7, linewidth=1)
+
+        # EWMA request
+        ewma_req = df_sorted[req_size_col].ewm(alpha=0.2).mean()
+        ax.plot(range(len(df_sorted)), ewma_req,
+               color='#0D47A1', linewidth=2, linestyle='--', label='Request EWMA (α=0.2)')
+
+        # Plot response size
+        ax.plot(range(len(df_sorted)), df_sorted[resp_size_col],
+               label='Response (bytes)', color='#FF9800', alpha=0.7, linewidth=1)
+
+        # EWMA response
+        ewma_resp = df_sorted[resp_size_col].ewm(alpha=0.2).mean()
+        ax.plot(range(len(df_sorted)), ewma_resp,
+               color='#E65100', linewidth=2, linestyle='--', label='Response EWMA (α=0.2)')
+
+        ax.set_xlabel('Sequência de Requisições')
+        ax.set_ylabel('Bytes')
+        ax.set_title(f'{service_name.upper()} - Tamanho de Requisição e Resposta')
+        ax.legend(loc='upper left')
+        ax.grid(True, alpha=0.3)
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / f'{service_name}_size_metrics.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print(f"    ✓ {service_name}_size_metrics.png")
+
+    def _plot_maestro_exception_types(self, df, service_name):
+        """Tipos de exceções (específico para Maestro)"""
+        if 'exceptionType' not in df.columns:
+            return
+
+        fig, ax = plt.subplots(figsize=(10, 8))
+
+        # Contar exceções
+        exception_counts = df['exceptionType'].value_counts()
+
+        # Adicionar "Sem Exceção"
+        no_exception = df['exceptionType'].isna().sum()
+        if no_exception > 0:
+            exception_counts['Sem Exceção'] = no_exception
+
+        # Cores
+        colors = ['#4CAF50' if label == 'Sem Exceção' else '#F44336'
+                 for label in exception_counts.index]
+
+        # Limitar a top 10
+        if len(exception_counts) > 10:
+            exception_counts = exception_counts.head(10)
+            colors = colors[:10]
+
+        ax.pie(exception_counts.values, labels=exception_counts.index, colors=colors,
+              autopct='%1.1f%%', startangle=90, textprops={'fontsize': 9})
+        ax.set_title(f'{service_name.upper()} - Tipos de Exceções', fontsize=14, fontweight='bold')
+
+        plt.tight_layout()
+        plt.savefig(self.charts_dir / f'{service_name}_exception_types.png', dpi=150, bbox_inches='tight')
+        plt.close()
+        print(f"    ✓ {service_name}_exception_types.png")
+
+    # ============================================================
+    # HELPER METHODS
+    # ============================================================
+
+    def _find_column(self, df, candidates):
+        """Encontra a primeira coluna que existe no DataFrame"""
+        for col in candidates:
+            if col in df.columns:
+                return col
+        return None
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: python3 scripts/generate-charts.py <timelineId>")
+        print("Exemplo: python3 scripts/generate-charts.py b3cc86d7-405b-4147-8e1d-21b419da37ae")
+        sys.exit(1)
+
+    timeline_id = sys.argv[1]
+
+    # Verificar se diretório existe
+    base_dir = Path(f"results/{timeline_id}")
+    if not base_dir.exists():
+        print(f"❌ ERRO: Diretório não encontrado: {base_dir}")
+        print(f"\nTimelines disponíveis:")
+        for d in Path("results").glob("*"):
+            if d.is_dir():
+                print(f"  - {d.name}")
+        sys.exit(1)
+
+    # Gerar gráficos
+    generator = TimelineChartGenerator(timeline_id)
+    generator.generate_all()
+
+
+if __name__ == "__main__":
+    main()
